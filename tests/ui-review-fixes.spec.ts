@@ -91,7 +91,7 @@ for(const language of ['ko','en']) for(const theme of ['light','dark']) test('DB
  await page.setViewportSize({width:960,height:640});const ko=language==='ko';
  await page.addInitScript(({language,theme})=>{localStorage.setItem('woojoo-language',language);localStorage.setItem('woojoo-theme',theme);},{language,theme});
  await page.goto('/');
- await page.locator('.object-view-bar').getByRole('button',{name:ko?'구조':'Structure',exact:true}).click();
+ await page.locator('.object-view-bar').getByRole('button',{name:ko?'상세':'Details',exact:true}).click();
  await page.getByRole('button',{name:ko?'테이블 삭제':'Drop table',exact:true}).click();
  const dialog=page.getByRole('dialog');
  await dialog.getByRole('button',{name:ko?'SQL 검토':'Review SQL',exact:true}).click();

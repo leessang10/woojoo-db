@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 async function openDemo(page: import('@playwright/test').Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: '스키마 상세: public', exact: true }).click();
+  await page.locator('.tree-schema').click();
   await page.locator('.object-view-bar').getByRole('button', { name: 'ERD', exact: true }).click();
   await expect(page.locator('.erd-table-node')).toHaveCount(1);
 }
@@ -76,7 +76,7 @@ test('real FK transport generates editable relations with PK/FK filtering and re
   await page.getByLabel('새 연결').click();
   await page.getByRole('button', { name: '연결하기', exact: true }).click();
   await expect(page.locator('.tree-table')).toHaveCount(2);
-  await page.getByRole('button', { name: '스키마 상세: public', exact: true }).click();
+  await page.locator('.tree-schema').click();
   await page.locator('.object-view-bar').getByRole('button', { name: 'ERD', exact: true }).click();
   await expect(page.locator('.erd-table-node')).toHaveCount(2);
   await expect(page.locator('.react-flow__edge')).toHaveCount(1);

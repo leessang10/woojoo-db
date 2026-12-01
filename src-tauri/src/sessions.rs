@@ -241,6 +241,7 @@ impl Session {
                             data_type: c.type_info().name().into(),
                             primary: false,
                             editable: false,
+                            comment: String::new(),
                         })
                         .collect();
                     db::unique_columns(&output.columns)?;
@@ -261,6 +262,7 @@ impl Session {
                                             data_type: c.type_info().name().into(),
                                             primary: false,
                                             editable: false,
+                                            comment: String::new(),
                                         })
                                         .collect();
                                     db::unique_columns(&output.columns)?;

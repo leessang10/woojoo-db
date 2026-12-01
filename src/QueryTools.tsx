@@ -132,7 +132,7 @@ export function QueryTools({ collapsed = false, onOpenCommonSql, commonSqlDisabl
       {!collapsed && leadingAction && <div className="query-leading-action">{leadingAction}</div>}
       <div className="query-toolbar-scroll" ref={scroller} data-overflow-start={overflow.start} data-overflow-end={overflow.end} onWheel={event => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY; }}>
       {!collapsed && <><div className="query-tool-group" role="group" aria-label={tr('SQL 파일', 'SQL files')}>
-      <Button variant="outline" size="xs" disabled={busy} onClick={() => void open()}>{tr('SQL 열기', 'Open SQL')}</Button>
+      <Button variant="outline" size="xs" disabled={busy} onClick={() => void open()}>{tr('파일 열기', 'Open file')}</Button>
       <Button variant="outline" size="xs" title={tr('Ctrl/Cmd+S', 'Ctrl/Cmd+S')} onClick={() => void save(false)}>{isTauri() ? tr('저장', 'Save') : tr('다운로드', 'Download')}</Button>
       {isTauri() && <Button variant="outline" size="xs" onClick={() => void save(true)}>{tr('다른 이름으로 저장', 'Save as')}</Button>}
       </div>

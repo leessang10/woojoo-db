@@ -1,7 +1,7 @@
 import { readSettings } from './settings';
 export type Engine ='postgres' | 'mysql' | 'mariadb' | 'sqlite';
 export type Row = Record<string, string | null>;
-export type Column = { name: string; dataType: string; primary: boolean; editable: boolean };
+export type Column = { name: string; dataType: string; primary: boolean; editable: boolean; comment?: string };
 export type Table = { schema: string; name: string };
 export type ColumnDetail = Column & { nullable: boolean; defaultValue: string | null; charset?: string | null; collation?: string | null; comment?: string; extra?: string; ordinal?: number };
 export type TableInfo = Table & { owner?: string | null; engine?: string | null; charset?: string | null; collation?: string | null; estimatedRows?: number | null; sizeBytes?: number | null; comment?: string; createdAt?: string | null };

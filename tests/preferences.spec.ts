@@ -62,5 +62,5 @@ test('result search matches staged cell values', async ({ page }) => {
   await page.getByLabel('셀 값').fill('Staged Name');
   await page.getByRole('button', { name: '변경 대기열에 추가' }).click();
   await page.getByLabel('결과 필터').fill('Staged Name');
-  await expect(page.getByText('Staged Name', { exact: true })).toBeVisible();
+  await expect(page.locator('.data-grid').getByText('Staged Name', { exact: true })).toBeVisible();
 });

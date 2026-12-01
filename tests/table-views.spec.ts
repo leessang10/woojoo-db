@@ -24,12 +24,12 @@ test('structure selection survives an in-flight table read and loads its columns
   await page.getByRole('button', { name: '연결하기', exact: true }).click();
   await page.locator('.tree-table').click();
   await expect.poll(() => page.evaluate(() => typeof (window as any).finishTableRead)).toBe('function');
-  await view(page, '구조').click();
-  await expect(view(page, '구조')).toHaveAttribute('aria-pressed', 'true');
+  await view(page, '컬럼').click();
+  await expect(view(page, '컬럼')).toHaveAttribute('aria-pressed', 'true');
   await page.evaluate(() => (window as any).finishTableRead());
   await expect(page.locator('.object-table tbody tr')).toHaveCount(1);
   await expect(page.locator('.object-table tbody tr')).toContainText('id');
-  await expect(view(page, '구조')).toHaveAttribute('aria-pressed', 'true');
+  await expect(view(page, '컬럼')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: '컬럼 추가', exact: true })).toBeEnabled();
 });
 
@@ -37,7 +37,7 @@ test('a table keeps one tab whose views are remembered and linked', async ({ pag
   await page.goto('/');
   await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
   await expect(view(page, '데이터')).toHaveAttribute('aria-pressed', 'true');
-  await view(page, '구조').click();
+  await view(page, '컬럼').click();
   await expect(page.locator('.object-table tbody tr')).toHaveCount(6);
   await view(page, '관계').click();
   await expect(page.getByRole('region', { name: '관계', exact: true })).toContainText('외래키 관계가 없습니다');
@@ -53,7 +53,8 @@ test('a table keeps one tab whose views are remembered and linked', async ({ pag
   await expect(page.locator('.ddl-view')).toBeVisible();
   await view(page, '데이터').click();
   await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '이 테이블로 새 쿼리' }).click();
+  await page.locator('.tree-table').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'SELECT 쿼리 열기', exact: true }).click();
   await expect(page.locator('.cm-content')).toContainText('SELECT *');
   await expect(page.getByLabel('실행 스키마', { exact: true })).toHaveAttribute('data-value', 'public');
 });
@@ -70,7 +71,7 @@ test('DB headers cycle sorting and restore query order', async ({ page }) => {
  expect(await rows.allTextContents()).not.toEqual(original);
  await heading.click(); await expect(heading).toHaveAttribute('aria-sort','none');
  expect(await rows.allTextContents()).toEqual(original);
- await view(page,'구조').click();
+ await view(page,'컬럼').click();
  const metadata = page.locator('.object-table');
  const metadataRows = metadata.locator('tbody tr');
  await expect(metadataRows.first()).toBeVisible();
@@ -90,10 +91,11 @@ test('a newly opened table shows data first and remembers when SQL is expanded',
   await expect(page.locator('#sql-editor')).toBeHidden();
   await page.getByRole('button', { name: 'SQL 펼치기', exact: true }).click();
   await expect(page.locator('.cm-content')).toBeVisible();
-  await view(page, '구조').click();
+  await view(page, '컬럼').click();
   await view(page, '데이터').click();
   await expect(page.locator('.cm-content')).toBeVisible();
-  await page.getByRole('button', { name: '이 테이블로 새 쿼리' }).click();
+  await page.locator('.tree-table').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'SELECT 쿼리 열기', exact: true }).click();
   await expect(page.locator('.cm-content')).toBeVisible();
 });
 
@@ -118,4 +120,10 @@ test('row details panel follows the selected row and steps through results', asy
   await expect(panel).toBeHidden();
   await page.getByRole('button', { name: '행 상세 패널' }).click();
   await expect(page.getByRole('complementary', { name: '행 상세' })).toBeVisible();
+  await page.getByRole('button', { name: '행 상세 닫기' }).click();
+  await expect(panel).toBeHidden();
+  // Clicking any cell of a row opens its details, so long values can be read in the panel.
+  await page.locator('.data-grid tbody tr').filter({ hasText: 'Sofia Chen' }).locator('td').nth(2).click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText('Sofia Chen', { exact: true })).toBeVisible();
 });

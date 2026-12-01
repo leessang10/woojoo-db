@@ -53,7 +53,7 @@ test('opening a table preserves staged edits and query text', async ({ page }) =
   await page.locator('.cm-content').fill('SELECT * FROM users LIMIT 4;');
   await page.locator('.tree-table').click({button:'right'});
   await page.getByRole('menuitem', {name:'데이터 보기',exact:true}).click();
-  await expect(page.getByText('Uncommitted', { exact: true })).toBeVisible();
+  await expect(page.locator('.data-grid').getByText('Uncommitted', { exact: true })).toBeVisible();
   await expect(page.locator('.tab-list').getByRole('tab')).toHaveCount(2);
   await page.getByRole('tab', { name: '쿼리 1', exact: true }).click();
   await expect(page.locator('.cm-content')).toHaveText('SELECT * FROM users LIMIT 4;');

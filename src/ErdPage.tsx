@@ -18,25 +18,26 @@ import { readErd } from './api';
 import { arrange, readSavedErd, tableId, visibleColumns, type ColumnMode, type ErdDocument, type ErdTable, type Relation, type TableStyle } from './erd-model';
 import type { Theme } from './theme';
 
-type TableNodeData = { onStyle:(style:Partial<TableStyle>,record?:boolean)=>void; onAdd:(kind:'column'|'index')=>void; readOnly:boolean; disabled:boolean; labels:{color:string;column:string;index:string;width:string}; pending:number; table: ErdTable; columns: ErdTable['columns']; foreignColumns: string[]; style: TableStyle; emptyLabel: string };
+type TableNodeData = { onStyle:(style:Partial<TableStyle>,record?:boolean)=>void; onAdd:(kind:'column'|'index')=>void; readOnly:boolean; disabled:boolean; labels:{color:string;column:string;index:string;width:string}; pending:number; table: ErdTable; columns: ErdTable['columns']; foreignColumns: string[]; style: TableStyle; emptyLabel: string; showComments: boolean };
 type TableNode = Node<TableNodeData, 'table'>;
 function ErdTableNode({ id, data, selected }: NodeProps<TableNode>) {
   const { table, columns, style } = data;
   const updateInternals=useUpdateNodeInternals();
   const columnKey=columns.map(c=>c.name).join("\0");
-  useEffect(()=>{updateInternals(id);},[id,columnKey,style.width,updateInternals]);
+  useEffect(()=>{updateInternals(id);},[id,columnKey,style.width,data.showComments,updateInternals]);
   const rgb = style.color.match(/\w\w/g)!.map(v => parseInt(v, 16));
   const contrast = rgb[0] * .299 + rgb[1] * .587 + rgb[2] * .114 > 155 ? '#17202c' : '#fff';
   return <div className={`erd-table-node ${style.shape} ${selected ? 'is-selected' : ''}`} style={{ width: style.width, borderColor: style.color }}>
     {selected&&!data.disabled&&<><NodeResizeControl position="right" resizeDirection="horizontal" minWidth={220} maxWidth={520} onResizeStart={()=>data.onStyle({})} onResize={(_,params)=>data.onStyle({width:Math.round(params.width)},false)}><span aria-label={data.labels.width}>↔</span></NodeResizeControl><NodeToolbar className="erd-node-toolbar" position={Position.Top}><label title={data.labels.color}><Input type="color" aria-label={data.labels.color} value={style.color} onChange={e=>data.onStyle({color:e.target.value})}/></label><Button size="sm" variant="outline" disabled={data.readOnly} onClick={()=>data.onAdd('column')}>{data.labels.column}</Button><Button size="sm" variant="outline" disabled={data.readOnly} onClick={()=>data.onAdd('index')}>{data.labels.index}</Button></NodeToolbar></>}
-    <header style={{ background: style.color, color: contrast }}>
+    <header style={{ background: style.color, color: contrast }} title={table.comment || undefined}>
       <Handle type="target" position={Position.Left} id="in"/>
       <small>{table.table.schema}{data.pending>0&&<span className="erd-pending-badge">+{data.pending}</span>}</small><strong>{table.table.name}</strong>
       <Handle type="source" position={Position.Right} id="out"/>
     </header>
-    <div className="erd-columns">{columns.map(column => <div key={column.name} className="erd-column" data-column={column.name}><Handle type="target" position={Position.Left} id={`in:${encodeURIComponent(column.name)}`} aria-label={`${table.table.name}.${column.name} target`}/><Handle type="source" position={Position.Right} id={`out:${encodeURIComponent(column.name)}`} aria-label={`${table.table.name}.${column.name} source`}/>
+    {data.showComments&&table.comment&&<p className="erd-table-comment" title={table.comment}>{table.comment}</p>}
+    <div className="erd-columns">{columns.map(column => <div key={column.name} className="erd-column" data-column={column.name} title={column.comment ? `${column.name} — ${column.comment}` : undefined}><Handle type="target" position={Position.Left} id={`in:${encodeURIComponent(column.name)}`} aria-label={`${table.table.name}.${column.name} target`}/><Handle type="source" position={Position.Right} id={`out:${encodeURIComponent(column.name)}`} aria-label={`${table.table.name}.${column.name} source`}/>
       <span className="erd-key">{column.primary ? 'PK' : ''}{data.foreignColumns.includes(column.name) ? ' FK' : ''}</span>
-      <span title={column.name}>{column.name}</span><code title={column.dataType}>{column.dataType}</code>
+      <span className="erd-column-name">{column.name}</span>{data.showComments&&column.comment&&<em className="erd-column-comment">{column.comment}</em>}<code>{column.dataType}</code>
     </div>)}
     {!columns.length && <p className="erd-no-columns">{data.emptyLabel}</p>}</div>
   </div>;
@@ -71,6 +72,9 @@ function ErdCanvas({ session, schema, storageKey, initial, onChange, theme, read
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(true);
   const [selected, setSelected] = useState('');
+  // Descriptions are shown by default; the choice is a per-viewer preference shared by every ERD.
+  const [showComments, setShowCommentsState] = useState(() => { try { return localStorage.getItem('woojoo-erd-comments') !== 'hidden'; } catch { return true; } });
+  const setShowComments = (value: boolean) => { setShowCommentsState(value); try { localStorage.setItem('woojoo-erd-comments', value ? 'shown' : 'hidden'); } catch { /* preference is optional */ } };
   const [sizes, setSizes] = useState<Record<string, { width: number; height: number }>>({});
   const [message, setMessage] = useState('');
   const undo = useRef<ErdDocument[]>([]), redo = useRef<ErdDocument[]>([]);
@@ -124,8 +128,8 @@ function ErdCanvas({ session, schema, storageKey, initial, onChange, theme, read
         pending:(document.pending??[]).filter(op=>tableId(op.table)===id).length,
         onStyle:(change,record=true)=>{const current=documentRef.current;if(current)commit({...current,styles:{...current.styles,[id]:{...current.styles[id],...change}}},record);},
         onAdd:kind=>setEditor({kind,tableId:id}),columns: visibleColumns(table, document.mode, document.schema),
-        foreignColumns: document.schema.foreignKeys.filter(key => tableId(key.source) === id).flatMap(key => key.sourceColumns), emptyLabel: t('표시할 키가 없습니다.') } };
-  }) ?? [], [document, selected, language, sizes, readOnly,busy,exporting,applying]);
+        foreignColumns: document.schema.foreignKeys.filter(key => tableId(key.source) === id).flatMap(key => key.sourceColumns), emptyLabel: t('표시할 키가 없습니다.'), showComments } };
+  }) ?? [], [document, selected, language, sizes, readOnly,busy,exporting,applying,showComments]);
   const edges = useMemo(() => document?.relations.map((edge, index, relations) => ({
     id: edge.id, source: encodeURIComponent(edge.source), target: encodeURIComponent(edge.target), sourceHandle: document.schema.tables.find(t=>tableId(t.table)===edge.source)?.columns.some(c=>c.name===edge.sourceColumns[0]&&visibleColumns(document.schema.tables.find(t=>tableId(t.table)===edge.source)!,document.mode,document.schema).includes(c))?'out:'+encodeURIComponent(edge.sourceColumns[0]):'out', targetHandle:document.schema.tables.find(t=>tableId(t.table)===edge.target)?.columns.some(c=>c.name===edge.targetColumns[0]&&visibleColumns(document.schema.tables.find(t=>tableId(t.table)===edge.target)!,document.mode,document.schema).includes(c))?'in:'+encodeURIComponent(edge.targetColumns[0]):'in', type: 'relationship',
     data: { shape: edge.path, labelOffset: edge.labelOffset ?? relations.slice(0, index).filter(previous => [previous.source, previous.target].sort().join('|') === [edge.source, edge.target].sort().join('|')).length * 26 },
@@ -218,6 +222,7 @@ function ErdCanvas({ session, schema, storageKey, initial, onChange, theme, read
       <label>{t('컬럼 표시')}<NativeSelect size="sm" aria-label={t('컬럼 표시')} value={document?.mode ?? 'all'} disabled={!document || disabled} onChange={event => { if (document) commit({ ...document, mode: event.target.value as ColumnMode }); }}>
         <NativeSelectOption value="pk">{t('PK만 보기')}</NativeSelectOption><NativeSelectOption value="keys">{t('PK, FK 보기')}</NativeSelectOption><NativeSelectOption value="all">{t('모든 컬럼 보기')}</NativeSelectOption>
       </NativeSelect></label>
+      <label className="erd-comment-toggle"><input type="checkbox" checked={showComments} onChange={event => setShowComments(event.target.checked)}/>{tr('설명 표시','Show descriptions')}</label>
       <Button variant="ghost" size="bare" title={t('자동 배치')} aria-label={t('자동 배치')} disabled={!document || disabled} onClick={() => { if (document) { commit(arrange(document)); fit(); } }}><LayoutGrid size={16}/></Button>
       <Button variant="ghost" size="bare" title={t('화면에 맞추기')} disabled={!nodes.length || disabled} onClick={fit}>{t('전체 보기')}</Button>
       <Button variant="ghost" size="bare" title={t('실행 취소')} aria-label={t('실행 취소')} disabled={!undo.current.length || disabled} onClick={() => stepHistory(true)}><Undo2 size={16}/></Button>

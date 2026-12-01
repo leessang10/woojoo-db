@@ -770,12 +770,14 @@ mod tests {
                 data_type: "INTEGER".into(),
                 primary: true,
                 editable: false,
+                comment: String::new(),
             },
             Column {
                 name: "name".into(),
                 data_type: "TEXT".into(),
                 primary: false,
                 editable: true,
+                comment: String::new(),
             },
         ]
     }

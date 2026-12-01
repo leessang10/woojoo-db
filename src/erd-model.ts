@@ -2,7 +2,7 @@ import type { ErdChange } from './erd-changes';
 import dagre from '@dagrejs/dagre';
 import type { Column, Table } from './model';
 
-export type ErdTable = { table: Table; columns: Column[] };
+export type ErdTable = { table: Table; columns: Column[]; comment?: string };
 export type ForeignKey = { id: string; name: string; source: Table; target: Table; sourceColumns: string[]; targetColumns: string[] };
 export type ErdSchema = { tables: ErdTable[]; foreignKeys: ForeignKey[] };
 export type ColumnMode = 'pk' | 'keys' | 'all';

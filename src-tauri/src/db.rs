@@ -83,11 +83,16 @@ pub struct Column {
     pub(crate) data_type: String,
     pub(crate) primary: bool,
     pub(crate) editable: bool,
+    /// Database description of the column; omitted from JSON when the database has none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) comment: String,
 }
 #[derive(Serialize)]
 pub struct ErdTable {
     table: Table,
     pub(crate) columns: Vec<Column>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    comment: String,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -348,6 +353,19 @@ fn editable_type(kind: &str) -> bool {
             | "jsonb"
     )
 }
+/// Table description shown in the ERD; SQLite has no table comments and MySQL views report "VIEW".
+async fn table_comment(pool: &Pool, table: &Table) -> DbResult<String> {
+    Ok(match pool {
+        Pool::Sqlite(_) => String::new(),
+        Pool::Pg(p) => sqlx::query_scalar::<_, String>("SELECT coalesce(obj_description(c.oid,'pg_class'),'') FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname=$2")
+            .bind(&table.schema).bind(&table.name).fetch_optional(p).await.map_err(error)?.unwrap_or_default(),
+        Pool::My(p) => match sqlx::query("SELECT IF(TABLE_TYPE='VIEW','',TABLE_COMMENT) FROM information_schema.tables WHERE TABLE_SCHEMA=? AND TABLE_NAME=?")
+            .bind(&table.schema).bind(&table.name).fetch_optional(p).await.map_err(error)? {
+            Some(r) => r.try_get_unchecked::<Option<String>, _>(0).map_err(error)?.unwrap_or_default(),
+            None => String::new(),
+        },
+    })
+}
 pub(crate) async fn metadata(pool: &Pool, table: &Table) -> DbResult<Vec<Column>> {
     let columns = match pool {
         Pool::Sqlite(p) => {
@@ -365,12 +383,13 @@ pub(crate) async fn metadata(pool: &Pool, table: &Table) -> DbResult<Vec<Column>
                         data_type: r.get("type"),
                         primary,
                         editable: !primary && r.get::<i64, _>("hidden") == 0,
+                        comment: String::new(),
                     })
                 })
                 .collect::<DbResult<Vec<_>>>()?
         }
         Pool::Pg(p) => {
-            let rows = sqlx::query("SELECT c.column_name,c.data_type,c.is_generated,c.is_identity,EXISTS(SELECT 1 FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage k ON tc.constraint_name=k.constraint_name AND tc.constraint_schema=k.constraint_schema AND tc.table_name=k.table_name WHERE tc.constraint_type='PRIMARY KEY' AND k.table_schema=c.table_schema AND k.table_name=c.table_name AND k.column_name=c.column_name) AS pk FROM information_schema.columns c WHERE c.table_schema=$1 AND c.table_name=$2 ORDER BY c.ordinal_position")
+            let rows = sqlx::query("SELECT c.column_name,c.data_type,c.is_generated,c.is_identity,EXISTS(SELECT 1 FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage k ON tc.constraint_name=k.constraint_name AND tc.constraint_schema=k.constraint_schema AND tc.table_name=k.table_name WHERE tc.constraint_type='PRIMARY KEY' AND k.table_schema=c.table_schema AND k.table_name=c.table_name AND k.column_name=c.column_name) AS pk,coalesce((SELECT col_description(a.attrelid,a.attnum) FROM pg_catalog.pg_attribute a WHERE a.attrelid=format('%I.%I',c.table_schema,c.table_name)::regclass AND a.attname=c.column_name),'') AS comment FROM information_schema.columns c WHERE c.table_schema=$1 AND c.table_name=$2 ORDER BY c.ordinal_position")
                 .bind(&table.schema).bind(&table.name).fetch_all(p).await.map_err(error)?;
             rows.into_iter()
                 .map(|r| {
@@ -387,12 +406,13 @@ pub(crate) async fn metadata(pool: &Pool, table: &Table) -> DbResult<Vec<Column>
                             && editable_type(&data_type),
                         data_type,
                         primary,
+                        comment: r.try_get(5).map_err(error)?,
                     })
                 })
                 .collect::<DbResult<Vec<_>>>()?
         }
         Pool::My(p) => {
-            let rows = sqlx::query("SELECT COLUMN_NAME,DATA_TYPE,COLUMN_KEY,EXTRA FROM information_schema.columns WHERE TABLE_SCHEMA=? AND TABLE_NAME=? ORDER BY ORDINAL_POSITION")
+            let rows = sqlx::query("SELECT COLUMN_NAME,DATA_TYPE,COLUMN_KEY,EXTRA,COLUMN_COMMENT FROM information_schema.columns WHERE TABLE_SCHEMA=? AND TABLE_NAME=? ORDER BY ORDINAL_POSITION")
                 .bind(&table.schema).bind(&table.name).fetch_all(p).await.map_err(error)?;
             rows.into_iter()
                 .map(|r| {
@@ -407,6 +427,7 @@ pub(crate) async fn metadata(pool: &Pool, table: &Table) -> DbResult<Vec<Column>
                             && editable_type(&data_type),
                         data_type,
                         primary,
+                        comment: r.try_get_unchecked::<Option<String>, _>(4).map_err(error)?.unwrap_or_default(),
                     })
                 })
                 .collect::<DbResult<Vec<_>>>()?
@@ -495,6 +516,7 @@ pub async fn read_erd(
             async move {
                 Ok::<ErdTable, String>(ErdTable {
                     columns: metadata(&p, &table).await?,
+                    comment: table_comment(&p, &table).await?,
                     table,
                 })
             }

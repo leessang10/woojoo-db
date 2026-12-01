@@ -33,7 +33,7 @@ export function RowInspector({ columns, row, draft, rowIndex, position, total, c
     return { column, value, changed: key in draft && draft[key] !== row[column.name] };
   }), [columns, row, draft, rowIndex]);
   const needle = query.trim().toLowerCase();
-  const shown = needle ? fields.filter(({ column, value }) => column.name.toLowerCase().includes(needle) || (value ?? 'null').toLowerCase().includes(needle)) : fields;
+  const shown = needle ? fields.filter(({ column, value }) => column.name.toLowerCase().includes(needle) || (column.comment ?? '').toLowerCase().includes(needle) || (value ?? 'null').toLowerCase().includes(needle)) : fields;
   return <aside id="row-inspector" className="row-inspector" aria-label={tr('행 상세', 'Row details')}>
     <header className="row-inspector-head">
       <strong aria-live="polite">{tr(`행 ${position + 1} / ${total}`, `Row ${position + 1} of ${total}`)}</strong>
@@ -54,6 +54,7 @@ export function RowInspector({ columns, row, draft, rowIndex, position, total, c
               {editable && <Button variant="ghost" size="bare" className="icon-button" title={tr('셀 편집', 'Edit cell')} aria-label={`${tr('셀 편집', 'Edit cell')}: ${column.name}`} onClick={() => onEdit(column, value)}><Pencil size={12}/></Button>}
             </span>
           </dt>
+          {column.comment && <p className="row-inspector-comment">{column.comment}</p>}
           <dd data-value-type={cellType(column.dataType,value)} className={`data-cell ${formatted?.json ? 'is-json' : ''}`}>{formatted === null ? <span className="null-value">NULL</span> : formatted.text === '' ? <span className="empty-value">{tr('(빈 문자열)', '(empty string)')}</span> : formatted.text}</dd>
         </div>;
       })}

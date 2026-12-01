@@ -505,3 +505,9 @@ p.empty-tree{flex-direction:row;align-items:center}
 
 .tab-more{width:24px;min-width:24px;height:28px;align-self:center;color:var(--muted-foreground)}
 .tab-item.drop-before{box-shadow:inset 2px 0 var(--primary)}.tab-item.drop-after{box-shadow:inset -2px 0 var(--primary)}
+
+.object-section-bar>.search-field{margin:0;width:auto;flex:0 1 160px;min-width:120px}
+.view-bar-slot{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.view-bar-slot>.search-field{margin:0;width:auto;flex:0 1 160px;min-width:120px;height:28px}
+.view-bar-slot .object-actions{margin-left:0;min-height:0}
+.compact-object-page .object-table-scroll{padding-top:12px}

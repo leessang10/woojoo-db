@@ -29,3 +29,14 @@
 .grid-area .data-grid tr.selected-row td.row-number{color:var(--text);box-shadow:inset 2px 0 var(--accent)}
 .grid-area .data-grid td:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
 .result-tabs .icon-button[data-active]{color:var(--text);background:var(--hover)}
+.grid-area .data-grid th[data-resized]{overflow:hidden}
+.grid-area .data-grid th[data-resized]>div{min-width:0}
+.grid-area .data-grid th[data-resized] strong{overflow:hidden;text-overflow:ellipsis}
+.column-resizer{position:absolute;top:0;right:-4px;z-index:2;width:8px;height:100%;cursor:col-resize;touch-action:none}
+.column-resizer::after{content:'';position:absolute;top:6px;bottom:6px;left:3px;width:2px;border-radius:1px;background:transparent}
+.column-resizer:hover::after,.column-resizer:focus-visible::after,.column-resizing .column-resizer:active::after{background:var(--accent)}
+.column-resizer:focus-visible{outline:0}
+body.column-resizing,body.column-resizing *{cursor:col-resize!important;user-select:none}
+.grid-area .data-grid .col-comment{min-width:0;max-width:180px;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:400;color:var(--muted-foreground)}
+.grid-table-comment{min-width:0;max-width:40%;margin-left:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted-foreground)}
+.row-inspector-comment{margin:0 0 2px;font-size:11px;line-height:1.45;color:var(--muted-foreground);overflow-wrap:anywhere}

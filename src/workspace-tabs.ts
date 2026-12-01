@@ -12,6 +12,8 @@ export type WorkspaceTab = {
   kind: 'table' | 'query' | 'schema' | 'history' | 'details' | 'erd';
   /** Which face of a table tab (data, structure, ddl, relations) or schema tab (objects, erd) is shown. */
   view?: TabView;
+  /** Which structure section (columns, indexes, …) or schema list (tables, views, …) is shown. */
+  section?: string;
   erd: ErdDocument | null;
   objectSchema: string;
   details: ColumnDetail[];

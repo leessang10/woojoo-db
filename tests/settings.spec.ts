@@ -41,7 +41,8 @@ test('system theme follows the OS and database and editor settings apply', async
   await chooseOption(dialog.getByLabel('편집기 글꼴 크기'), '16');
   await page.keyboard.press('Escape');
   await expect(page.locator('.cm-editor')).toHaveCSS('font-size', '16px');
-  await page.getByRole('button', { name: '이 테이블로 새 쿼리' }).click();
+  await page.locator('.tree-table').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'SELECT 쿼리 열기', exact: true }).click();
   await expect(page.locator('.cm-content')).toContainText('LIMIT 1000');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
