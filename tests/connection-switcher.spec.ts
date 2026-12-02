@@ -46,8 +46,10 @@ test('switching connections still protects pending data changes',async({page})=>
   await page.goto('/');
   await page.getByRole('button',{name:'연결 전환',exact:true}).click();
   await page.locator('[data-connection-option]').filter({hasText:'Woojoo playground'}).click();
+  await expect(page.getByRole('tab',{name:'Woojoo playground',exact:true})).toHaveAttribute('aria-selected','true');
+  await page.getByRole('tab',{name:'users',exact:true}).click();
   await expect(page.getByText('Alex Morgan',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'데이터 도구',exact:true}).click();
+  await page.getByRole('button',{name:'편집 모드',exact:true}).click();
   await page.getByLabel('1 name',{exact:true}).fill('Keep edited name');
   await page.getByRole('button',{name:'연결 전환',exact:true}).click();
   await page.locator('[data-connection-option]').filter({hasText:'Other database'}).click();

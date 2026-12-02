@@ -82,18 +82,21 @@ test('DB headers cycle sorting and restore query order', async ({ page }) => {
  expect(await metadataRows.allTextContents()).toEqual(initial);
 });
 
-test('a newly opened table shows data first and remembers when SQL is expanded', async ({ page }) => {
+test('a table tab shows data without an SQL editor and opens its SELECT as a query tab', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
   await page.locator('.tab-close').click();
   await page.locator('.tree-table').click();
   await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
-  await expect(page.locator('#sql-editor')).toBeHidden();
-  await page.getByRole('button', { name: 'SQL 펼치기', exact: true }).click();
-  await expect(page.locator('.cm-content')).toBeVisible();
-  await view(page, '컬럼').click();
-  await view(page, '데이터').click();
-  await expect(page.locator('.cm-content')).toBeVisible();
+  await expect(page.locator('.object-view-bar .view-option')).toHaveText(['상세', '데이터', '컬럼', '인덱스', '제약조건', '관계', 'DDL']);
+  await expect(page.locator('#sql-editor')).toHaveCount(0);
+  await expect(page.locator('.run-button')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'users', exact: true }).click({ button: 'right' }); await page.getByRole('menuitem', { name: '쿼리로 열기', exact: true }).click();
+  await expect(page.locator('.tab-list').getByRole('tab')).toHaveCount(2);
+  await expect(page.locator('.cm-content')).toContainText('SELECT');
+  await expect(page.locator('.object-view-bar')).toHaveCount(0);
+  await page.locator('.tree-table').click();
+  await expect(page.locator('#sql-editor')).toHaveCount(0);
   await page.locator('.tree-table').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'SELECT 쿼리 열기', exact: true }).click();
   await expect(page.locator('.cm-content')).toBeVisible();

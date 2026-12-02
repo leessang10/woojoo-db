@@ -1,9 +1,9 @@
 import { chooseOption } from './select-control';
-import { test, expect } from './fixtures';
+import { test, expect, openQueryTab } from './fixtures';
 
 test('settings apply immediately and persist without replacing the current query', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
+  await openQueryTab(page);
   const sql = await page.locator('.cm-content').innerText();
   await page.getByRole('button', { name: '설정', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '설정', exact: true });
@@ -14,7 +14,7 @@ test('settings apply immediately and persist without replacing the current query
   await expect(settings.getByLabel('Theme', { exact: true })).toHaveAttribute('data-value', 'light');
   await page.keyboard.press('Control+Enter');
   // Radix hides the background from assistive technology while the modal is open.
-  await expect(page.locator('.tab-list [role=tab]')).toHaveText('users');
+  await expect(page.locator('.tab-list [role=tab]').first()).toHaveText('users');
   await page.keyboard.press('Escape');
   await expect(settings).not.toBeVisible();
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
@@ -31,6 +31,7 @@ test('settings apply immediately and persist without replacing the current query
 test('system theme follows the OS and database and editor settings apply', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
+  await openQueryTab(page);
   await page.keyboard.press('Control+,');
   const dialog = page.getByRole('dialog', { name: '설정', exact: true });
   await chooseOption(dialog.getByLabel('테마', { exact: true }), 'system');

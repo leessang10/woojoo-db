@@ -1,0 +1,10 @@
+.details-table{width:100%;max-width:960px;border-collapse:collapse;font-size:12px}
+.details-table th,.details-table td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.6}
+.details-table th{width:180px;font-weight:400;color:var(--muted-foreground);white-space:nowrap}
+.details-table td{color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.details-table tr:first-child th,.details-table tr:first-child td{border-top:1px solid var(--line)}
+.details-value{display:flex;align-items:flex-start;gap:12px}
+.details-value>span:first-child{flex:1;min-width:0}
+.details-value code{font:12px Consolas,'Cascadia Mono',monospace}
+.details-empty{color:var(--muted-foreground)}
+.details-table .object-link{height:auto;padding:0;color:var(--brand);font:inherit}

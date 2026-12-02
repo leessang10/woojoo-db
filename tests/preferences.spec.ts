@@ -1,5 +1,5 @@
 import { chooseLanguage } from './select-control';
-import { test, expect } from './fixtures';
+import { test, expect, openQueryTab } from './fixtures';
 
 test('sidebar can be collapsed, restored by keyboard, and remembers its state', async ({ page }) => {
   await page.goto('/');
@@ -17,7 +17,7 @@ test('sidebar can be collapsed, restored by keyboard, and remembers its state', 
 
 test('English covers workspace, dialogs, errors and persists without changing SQL', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
+  await openQueryTab(page);
   const sql = await page.locator('.cm-content').innerText();
   await chooseLanguage(page, 'en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -28,9 +28,11 @@ test('English covers workspace, dialogs, errors and persists without changing SQ
   await expect(page.getByRole('button', { name: 'Test connection', exact: true })).toBeDisabled();
   await expect(page.locator('.connection-availability')).toContainText('desktop');
   await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'users', exact: true }).click();
   await page.getByText('Alex Morgan', { exact: true }).dblclick();
   await expect(page.getByRole('heading', { name: 'Edit cell' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Query 1', exact: true }).click();
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   await expect(page.locator('.help-content')).not.toContainText(/[가-힣]/);
   await page.keyboard.press('Escape');

@@ -11,9 +11,9 @@ test('schema list opens searchable table details and returns to existing editabl
   await page.getByRole('menuitem', { name: '스키마 상세' }).click();
   await expect(page.getByRole('tab', { name: 'public', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.object-heading')).toHaveCount(0);
-  await expect(page.locator('.object-view-bar .view-option')).toHaveText(['테이블','뷰','루틴','트리거','ERD','상세']);
+  await expect(page.locator('.object-view-bar .view-option')).toHaveText(['상세','테이블','뷰','루틴','트리거','ERD']);
   await page.locator('.object-view-bar').getByRole('button',{name:'상세',exact:true}).click();
-  await expect(page.locator('.object-table-scroll .object-properties')).toContainText('소유자');
+  await expect(page.locator('.object-table-scroll .details-table')).toContainText('소유자');
   await expect(page.locator('.object-table')).toHaveCount(0);
   await page.screenshot({path:'test-results/schema-details-compact.png'});
   await page.locator('.object-view-bar').getByRole('button',{name:'뷰',exact:true}).click();
@@ -24,6 +24,9 @@ test('schema list opens searchable table details and returns to existing editabl
   await page.getByLabel('스키마 내 테이블 검색').fill('users');
   await page.locator('.object-table .object-name').click();
   await expect(page.getByRole('tab', { name: 'users', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // A table's name opens its data; the columns are one view over.
+  await expect(page.locator('.data-grid').getByText('Keep pending', { exact: true })).toBeVisible();
+  await page.locator('.object-view-bar').getByRole('button', { name: '컬럼', exact: true }).click();
   await expect(page.locator('.object-table tbody tr')).toHaveCount(6);
   await expect(page.locator('.object-table tbody tr').first()).toContainText('PK');
   await page.getByLabel('컬럼 검색').fill('email');
@@ -33,7 +36,7 @@ test('schema list opens searchable table details and returns to existing editabl
   await page.locator('.object-view-bar').getByRole('button', { name:'컬럼', exact: true }).click();
   await expect(page.getByLabel('컬럼 검색')).toHaveValue('email');
   await page.locator('.object-view-bar').getByRole('button',{name:'상세',exact:true}).click();
-  await expect(page.locator('.object-table-scroll .object-properties')).toContainText('추정 행 수');
+  await expect(page.locator('.object-table-scroll .details-table')).toContainText('추정 행 수');
   await page.screenshot({path:'test-results/table-details-compact.png'});
   await page.getByRole('tabpanel').getByRole('button', { name: 'public', exact: true }).click();
   await expect(page.getByLabel('스키마 내 테이블 검색')).toHaveValue('users');

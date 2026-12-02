@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openQueryTab } from './fixtures';
 
 test('schema expanders collapse their children without a redundant connection row', async ({ page }) => {
   await page.goto('/');
@@ -13,7 +13,7 @@ test('schema expanders collapse their children without a redundant connection ro
 
 test('demo SQL respects LIMIT including zero', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
+  await openQueryTab(page);
   const editor = page.locator('.cm-content');
   await editor.fill('SELECT * FROM users LIMIT 2;');
   await page.locator('.run-button').click();
@@ -25,7 +25,7 @@ test('demo SQL respects LIMIT including zero', async ({ page }) => {
 
 test('query refresh never silently replaces SQL results with table data', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
+  await openQueryTab(page);
   await page.locator('.run-button').click();
   await expect(page.getByText('쿼리 결과 · 편집 가능')).toBeVisible();
   await page.getByLabel('마지막 쿼리 다시 실행').click();
@@ -35,7 +35,7 @@ test('query refresh never silently replaces SQL results with table data', async 
 
 test('query shortcut does not execute behind a connection dialog', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
+  await openQueryTab(page);
   await page.getByLabel('새 연결').click();
   await page.getByLabel('호스트').press('Control+Enter');
   await expect(page.locator('.run-button')).toBeEnabled();

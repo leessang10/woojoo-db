@@ -1,5 +1,5 @@
 import { chooseOption } from './select-control';
-import {test,expect} from './fixtures';
+import {test,expect, openQueryTab } from './fixtures';
 
 test('profiles retain SQLite environment settings but never credentials, and can be edited/deleted',async({page})=>{
   await page.goto('/');
@@ -43,6 +43,7 @@ test('workspace restores SQL and active tab without restoring result data',async
 
 test('simple SELECT results edit the original row and retain their query',async({page})=>{
   await page.goto('/');
+  await openQueryTab(page);
   await expect(page.locator('.run-button')).toBeEnabled();
   await page.locator('.cm-content').fill('SELECT * FROM public.users LIMIT 2;');
   await page.locator('.run-button').click();

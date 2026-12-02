@@ -1,3 +1,65 @@
-.data-workbench{display:flex;flex-direction:column;min-height:0;flex:1;font-size:12px;overflow:auto;color:var(--foreground,var(--foreground))}.dw-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:9px 12px;border-bottom:1px solid var(--border)}.data-workbench button,.data-workbench select,.data-workbench input,.data-workbench textarea{font:inherit;color:inherit;background:var(--background);border:1px solid var(--input);border-radius:4px;padding:5px 7px}.data-workbench button{cursor:pointer}.data-workbench button:disabled{opacity:.4;cursor:default}.dw-muted{opacity:.6}.dw-grid{overflow:auto;flex:1;min-height:160px}.dw-grid table{border-collapse:collapse;width:max-content;min-width:100%}.dw-grid th{position:sticky;top:0;background:var(--surface);text-align:left;z-index:1}.dw-grid th small{display:block;padding:4px 8px;font-weight:normal;opacity:.5}.dw-grid td,.dw-grid th{border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:2px}.dw-grid td:first-child{min-width:130px}.dw-cell{display:flex}.dw-cell input{width:100%;min-width:70px;border:0;background:transparent;border-radius:0}.dw-cell button{padding:2px 5px;background:transparent;border:0}.dw-selected{outline:1px solid var(--ring);outline-offset:-1px;background:var(--selection)}.dw-dirty{box-shadow:inset 3px 0 var(--brand)}.dw-deleted{opacity:.4;text-decoration:line-through}.dw-row-actions{display:flex;align-items:center;gap:4px}.dw-row-actions span{min-width:30px;opacity:.6}.dw-columns{display:flex;flex-wrap:wrap;gap:8px;padding:10px}.dw-columns>div{display:flex;gap:4px;align-items:center}.dw-columns input[type=number]{width:65px}.dw-error{color:var(--destructive);white-space:pre-wrap;padding:8px}.dw-file{display:flex;gap:6px;align-items:center}.dw-file input{max-width:220px}.dw-dialog-backdrop{position:fixed;inset:0;z-index:1000;background:#0009;display:flex;justify-content:center;align-items:center;padding:28px}.dw-dialog{width:min(850px,95vw);max-height:90vh;overflow:auto;background:var(--popover);border:1px solid var(--border);border-radius:10px;padding:22px;box-shadow:0 20px 80px #000a}.dw-dialog h3{font-size:17px;margin-bottom:12px}.dw-dialog p{margin:10px 0;line-height:1.6}.dw-dialog pre{white-space:pre-wrap;overflow:auto;max-height:40vh;background:var(--background);padding:14px;margin:12px 0;border:1px solid var(--border)}.dw-dialog>button{margin:10px 8px 0 0}.dw-field{display:grid;grid-template-columns:150px auto 1fr 55px;gap:8px;align-items:center;margin:8px 0}.dw-field textarea{min-height:45px}.dw-field small{opacity:.5;display:block}.dw-cell-editor{width:100%;height:280px;font-family:monospace!important;resize:vertical}.dw-dialog select{max-width:100%}
-
-.dw-spacer{flex:1}.dw-footer{border-bottom:0;border-top:1px solid var(--border);padding:6px 12px}.dw-cell>button{opacity:0}.dw-cell:hover>button,.dw-cell>button:focus-visible,.dw-selected .dw-cell>button{opacity:1}.dw-row-actions button{opacity:.55}.dw-grid tr:hover .dw-row-actions button,.dw-row-actions button:focus-visible{opacity:1}
+/* Data tools: same density and look as the main grid and the app's toolbars and dialogs. */
+.data-workbench{display:flex;flex-direction:column;min-height:0;flex:1;font-size:12px;overflow:hidden;color:var(--foreground)}
+.data-workbench :is(select,input:not([type=checkbox]),textarea),.dw-dialog :is(select,input:not([type=checkbox]),textarea){font:inherit;font-size:12px;color:inherit;background:var(--background);border:1px solid var(--input);border-radius:6px}
+.data-workbench :is(select,input:not([type=checkbox])){height:32px;padding:0 9px}
+.data-workbench textarea,.dw-dialog textarea{padding:6px 9px;width:100%}
+.data-workbench button:disabled{cursor:default}
+.dw-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);flex-shrink:0}
+.dw-toolbar>button{font-size:12px;font-weight:500}
+.dw-spacer{flex:1}
+.dw-muted{color:var(--muted-foreground);font-size:11px}
+.dw-file{display:flex;gap:8px;align-items:center}
+.dw-file input{max-width:240px;padding-top:5px}
+.dw-error{margin:0;padding:8px 12px;color:var(--destructive);white-space:pre-wrap}
+.data-workbench>p[role=status]{margin:0;padding:6px 12px;color:var(--muted-foreground);border-bottom:1px solid var(--line)}
+.dw-check{display:inline-flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer}
+.dw-check>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dw-check input[type=checkbox]{width:14px;height:14px;margin:0;flex-shrink:0}
+/* Grid */
+.dw-grid{overflow:auto;flex:1;min-height:160px}
+.dw-grid table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+.dw-grid th{position:sticky;top:0;z-index:1;height:32px;padding:0;background:var(--surface);text-align:left;font-size:11px;font-weight:500;color:var(--muted-foreground);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.dw-grid th:first-child{padding:0 10px}
+.dw-grid th>button{display:flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;height:31px;min-width:0;border:0;border-radius:0;background:transparent;padding:0 10px;text-align:left;font-size:12px;font-weight:500;color:var(--text)}
+.dw-grid th .dw-col-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dw-grid th small.dw-col-type{flex-shrink:0;font-size:11px;font-weight:400;color:var(--muted-foreground)}
+.dw-grid th>button>.table-sort-arrow{margin-left:auto}
+.dw-grid th>button>svg{flex-shrink:0;color:var(--muted-foreground)}
+.dw-grid td{height:32px;padding:0;border-right:1px solid var(--line);border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+.dw-grid tbody tr:hover td{background:var(--hover)}
+.dw-grid td:first-child{min-width:0;padding:0 6px 0 10px;background:var(--surface)}
+.dw-row-actions{display:flex;align-items:center;gap:2px}
+.dw-row-actions>span{min-width:28px;color:var(--muted-foreground);font-size:11px;font-variant-numeric:tabular-nums}
+.dw-row-actions button{opacity:0;color:var(--muted-foreground)}
+.dw-grid tr:hover .dw-row-actions button,.dw-row-actions button:focus-visible{opacity:1}
+.dw-cell{display:flex;align-items:center;height:31px}
+.data-workbench .dw-cell input{flex:1;width:100%;min-width:70px;height:31px;border:0!important;border-radius:0!important;background:transparent!important;padding:0 10px!important;font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:12px}
+.data-workbench .dw-cell input:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+.dw-cell>button{opacity:0;margin-right:4px;color:var(--muted-foreground)}
+.dw-cell:hover>button,.dw-cell>button:focus-visible,.dw-selected .dw-cell>button{opacity:1}
+.dw-selected{outline:1px solid var(--ring);outline-offset:-1px;background:var(--selection)!important}
+.dw-dirty{background:var(--changed)!important;box-shadow:inset 2px 0 var(--changed-line)}
+.dw-deleted{opacity:.45;text-decoration:line-through}
+.dw-grid>p{margin:0;padding:28px;text-align:center;color:var(--muted-foreground)}
+.dw-footer{border-bottom:0;border-top:1px solid var(--line);background:var(--surface)}
+.dw-footer>span:not(.dw-spacer):not(.dw-muted){padding:0 4px;font-variant-numeric:tabular-nums}
+/* Dialogs follow the app's modal look. */
+.dw-dialog{width:min(720px,95vw);max-height:90vh;overflow:auto;background:var(--background);border:1px solid var(--line);border-radius:12px;padding:24px;box-shadow:0 20px 80px #0004;font-size:12px}
+.dw-dialog h3{margin:0 0 6px;font-size:16px;font-weight:600}
+.dw-dialog h4{margin:16px 0 8px;font-size:12px;font-weight:600}
+.dw-dialog p{margin:0 0 14px;line-height:1.6;color:var(--muted-foreground)}
+.dw-dialog pre{white-space:pre-wrap;overflow:auto;max-height:40vh;background:var(--surface);padding:12px;margin:0 0 14px;border:1px solid var(--line);border-radius:6px;font:12px/1.6 Consolas,monospace}
+.dw-dialog>button{margin:10px 8px 0 0}
+.dw-dialog select{max-width:100%}
+.dw-dialog .modal-actions{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+/* Record form: name and type, value, NULL — one line per column. */
+.dw-fields{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.dw-field{display:grid;grid-template-columns:180px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.dw-field-name{display:flex;align-items:center;gap:8px;min-width:0}
+.dw-field-name>span{display:flex;flex-direction:column;min-width:0}
+.dw-field-name strong{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dw-field-name small{font:11px Consolas,monospace;color:var(--muted-foreground)}
+.data-workbench .dw-field textarea,.dw-dialog .dw-field textarea{min-height:32px;height:32px;resize:vertical;font-family:Consolas,'Cascadia Mono',monospace;line-height:1.5}
+.dw-field textarea:disabled{opacity:.5}
+.dw-field>button[data-active]{color:var(--brand)}
+.dw-cell-editor{width:100%;height:280px;margin-bottom:8px;font-family:Consolas,monospace!important;resize:vertical}

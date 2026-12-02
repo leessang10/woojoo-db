@@ -29,7 +29,7 @@ test('failed queries retain explicitly stale results after dismissing the error 
 test('data tools reclaim editor space and keep the filter controls together',async({page})=>{
  await page.setViewportSize({width:1280,height:720});
  await page.goto('/');
- await page.getByRole('button',{name:'데이터 도구',exact:true}).click();
+ await page.getByRole('button',{name:'편집 모드',exact:true}).click();
  await expect(page.locator('#sql-editor')).toBeHidden();
  await expect(page.getByRole('group',{name:'SQL 파일',exact:true})).toHaveCount(0);
  await expect(page.getByRole('group',{name:'SQL 도구',exact:true})).toHaveCount(0);
@@ -39,16 +39,9 @@ test('data tools reclaim editor space and keep the filter controls together',asy
  const boxes=await Promise.all(['필터 열','필터 연산자','필터 값'].map(label=>page.getByLabel(label,{exact:true}).boundingBox()));
  expect(Math.max(...boxes.map(b=>b!.y))-Math.min(...boxes.map(b=>b!.y))).toBeLessThan(4);
  expect((await page.locator('.dw-grid').boundingBox())!.height).toBeGreaterThan(240);
- await page.getByRole('button',{name:'SQL 펼치기',exact:true}).click();
- await expect(page.locator('.cm-content')).toBeVisible();
- await expect(page.getByRole('group',{name:'SQL 파일',exact:true})).toBeVisible();
- await expect(page.getByRole('group',{name:'SQL 도구',exact:true})).toBeVisible();
- await expect(page.locator('.run-button')).toBeVisible();
- await page.getByRole('button',{name:'SQL 접기',exact:true}).click();
- await expect(page.locator('#sql-editor')).toBeHidden();
- await page.getByRole('button',{name:'간단한 보기',exact:true}).click();
- await page.getByRole('button',{name:'SQL 펼치기',exact:true}).click();
- await expect(page.locator('.cm-content')).toContainText('SELECT');
+ await page.getByRole('button',{name:'편집 모드',exact:true}).click();
+ await expect(page.locator('.data-grid')).toBeVisible();
+ await expect(page.locator('#sql-editor')).toHaveCount(0);
 });
 
 test('connection actions remain visible at the minimum window size',async({page})=>{

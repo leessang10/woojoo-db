@@ -22,6 +22,7 @@ test('explore, filter, edit, review, save, export, and run SQL', async ({ page }
   const download = page.waitForEvent('download');
   await page.getByLabel('CSV 내보내기').click();
   expect((await download).suggestedFilename()).toBe('users-results.csv');
+  await page.getByRole('tab', { name: 'users', exact: true }).click({ button: 'right' }); await page.getByRole('menuitem', { name: '쿼리로 열기', exact: true }).click();
   await page.locator('.run-button').click();
   await expect(page.getByText('쿼리 결과 · 편집 가능')).toBeVisible();
   await page.screenshot({path:'docs/research/dbeaver/woojoo-preview.png', fullPage:true});

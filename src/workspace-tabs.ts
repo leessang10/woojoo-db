@@ -2,15 +2,15 @@ import { useEffect, useRef, useState, type SetStateAction } from 'react';
 import { collectEdits, type ColumnDetail, type Result, type Table } from './model';
 import type { ErdDocument } from './erd-model';
 
-export type TabView = 'data' | 'structure' | 'ddl' | 'relations' | 'objects' | 'erd';
+export type TabView = 'data' | 'structure' | 'ddl' | 'relations' | 'objects' | 'erd' | 'details' | 'schemas';
 export type WorkspaceTab = {
   id: string;
   session: string;
   number: number;
   customName?: string;
   /** 'details' and 'erd' are legacy kinds, migrated into table and schema tabs on restore. */
-  kind: 'table' | 'query' | 'schema' | 'history' | 'details' | 'erd';
-  /** Which face of a table tab (data, structure, ddl, relations) or schema tab (objects, erd) is shown. */
+  kind: 'connection' | 'table' | 'query' | 'schema' | 'history' | 'details' | 'erd';
+  /** Which face of a connection tab (details, schemas), table tab (data, structure, ddl, relations) or schema tab (objects, erd) is shown. */
   view?: TabView;
   /** Which structure section (columns, indexes, …) or schema list (tables, views, …) is shown. */
   section?: string;
@@ -62,11 +62,11 @@ export function restoreTabs(initial: WorkspaceTab): WorkspaceTab[] {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
     if (!Array.isArray(saved.tabs)) return [initial];
     const tabs = saved.tabs.slice(0,100).flatMap((item: Record<string, unknown>) => {
-      if (typeof item.profileId !== 'string' || typeof item.editorSql !== 'string' || !['table','query','schema','history','details','erd'].includes(String(item.kind))) return [];
+      if (typeof item.profileId !== 'string' || typeof item.editorSql !== 'string' || !['connection','table','query','schema','history','details','erd'].includes(String(item.kind))) return [];
       const selected = item.selected as {schema?:unknown;name?:unknown}|null;
       const table = selected && typeof selected.schema === 'string' && typeof selected.name === 'string' ? {schema:selected.schema,name:selected.name}:null;
       const tab = createTab(item.profileId === 'demo' ? 'demo' : `saved:${item.profileId}`, Number(item.number)||0, table, item.editorSql);
-      const views:TabView[]=['data','structure','ddl','relations','objects','erd'];
+      const views:TabView[]=['data','structure','ddl','relations','objects','erd','details','schemas'];
       const legacy = item.kind === 'details' ? {kind:'table' as const,view:'structure' as TabView,migrated:true} : item.kind === 'erd' ? {kind:'schema' as const,view:'erd' as TabView,migrated:true} : {kind:item.kind as WorkspaceTab['kind'],view:views.includes(item.view as TabView)?item.view as TabView:undefined,migrated:false};
       return [{...tab, id:typeof item.id==='string'?item.id:tab.id, kind:legacy.kind, view:legacy.view, migrated:legacy.migrated, objectSchema:typeof item.objectSchema==='string'?item.objectSchema:table?.schema??'',
         customName:typeof item.customName==='string'?item.customName:undefined,
@@ -137,6 +137,13 @@ export function useWorkspaceTabs(session: string, initial: WorkspaceTab) {
     setSelectedIds(previous=>({...previous,[targetSession]:next.id}));
     return next;
   }
+  /** Shows a connection's own tab (one per connection), creating it if needed, in any session. */
+  function openConnectionTab(targetSession: string, view: TabView) {
+    const existing = tabs.find(item => item.session === targetSession && item.kind === 'connection');
+    const target = existing ?? { ...createTab(targetSession, 0), kind: 'connection' as const, loaded: true };
+    setTabs(previous => existing ? previous.map(item => item.id === existing.id ? { ...item, view } : item) : [...previous, { ...target, view }]);
+    setSelectedIds(previous => ({ ...previous, [targetSession]: target.id }));
+  }
   function close(id: string) {
     closeMany([id]);
   }
@@ -167,5 +174,5 @@ export function useWorkspaceTabs(session: string, initial: WorkspaceTab) {
     setSelectedIds(previous=>({...previous,[to]:previous[from]}));
   }
   function removeSession(id:string) { setTabs(previous=>previous.filter(item=>item.session!==id)); }
-  return { tabs, tab, connectionTabs, field, patch, add, activate, close, closeMany, reorder, markQuery, remapSession, removeSession };
+  return { tabs, tab, connectionTabs, field, patch, add, openConnectionTab, activate, close, closeMany, reorder, markQuery, remapSession, removeSession };
 }

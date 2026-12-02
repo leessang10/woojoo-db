@@ -106,11 +106,9 @@ try {
     await page.locator('.tree-table').filter({hasText:'tab_smoke'}).click();
     await expect(page.getByRole('region',{name:'쿼리 기록',exact:true})).toHaveCount(0);
     await expect(page.locator('.object-view-bar')).toBeVisible();
-    await expect(page.locator('#sql-editor')).toBeHidden();
+    // Table tabs show data only; SQL lives in query tabs.
+    await expect(page.locator('#sql-editor')).toHaveCount(0);
     await expect(page.getByRole('group',{name:'SQL 파일',exact:true})).toHaveCount(0);
-    await page.getByRole('button',{name:'SQL 펼치기',exact:true}).click();
-    await expect(page.getByRole('group',{name:'SQL 파일',exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'SQL 접기',exact:true}).click();
   }
   await page.locator('.tree-table').filter({hasText:'link_smoke'}).click();
   await expect(page.locator('.data-grid tbody tr')).toHaveCount(1);

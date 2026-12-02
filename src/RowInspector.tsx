@@ -1,5 +1,5 @@
 import { cellType } from './cell-data';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronDown, ChevronUp, Copy, Pencil, Search, X } from 'lucide-react';
 import type { Column, Row } from './model';
 import { useLanguage } from './i18n';
@@ -23,10 +23,41 @@ type Props = {
   onEdit: (column: Column, value: string | null) => void;
 };
 
+const WIDTH_KEY = 'woojoo-row-inspector-width';
+const MIN_WIDTH = 240;
+const readWidth = () => { try { const value = Number(localStorage.getItem(WIDTH_KEY)); return value >= MIN_WIDTH ? value : undefined; } catch { return undefined; } };
+const saveWidth = (value: number | undefined) => { try { if (value === undefined) localStorage.removeItem(WIDTH_KEY); else localStorage.setItem(WIDTH_KEY, String(value)); } catch { /* storage unavailable */ } };
+
 export function RowInspector({ columns, row, draft, rowIndex, position, total, canEdit, busy, onMove, onClose, onCopy, onEdit }: Props) {
   const { language } = useLanguage();
   const tr = (ko: string, en: string) => language === 'ko' ? ko : en;
   const [query, setQuery] = useState('');
+  // The panel's width is shared by every tab and kept across restarts.
+  const [width, setWidth] = useState(readWidth);
+  const clamp = (value: number, panel: HTMLElement) => {
+    const room = (panel.parentElement?.getBoundingClientRect().width ?? 1200) * 0.75;
+    return Math.round(Math.max(MIN_WIDTH, Math.min(room, value)));
+  };
+  const startResize = (event: PointerEvent<HTMLSpanElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const panel = event.currentTarget.parentElement as HTMLElement;
+    const startX = event.clientX, startWidth = panel.getBoundingClientRect().width;
+    let latest = startWidth;
+    document.body.classList.add('column-resizing');
+    const move = (e: globalThis.PointerEvent) => { latest = clamp(startWidth - (e.clientX - startX), panel); setWidth(latest); };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); document.body.classList.remove('column-resizing'); saveWidth(latest); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  };
+  const resizeKey = (event: KeyboardEvent<HTMLSpanElement>) => {
+    const panel = event.currentTarget.parentElement as HTMLElement;
+    const step = event.shiftKey ? 64 : 16;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const next = clamp(panel.getBoundingClientRect().width + (event.key === 'ArrowLeft' ? step : -step), panel);
+      setWidth(next); saveWidth(next);
+    } else if (event.key === 'Escape' || event.key === 'Delete') { event.preventDefault(); setWidth(undefined); saveWidth(undefined); }
+  };
   const fields = useMemo(() => columns.map(column => {
     const key = `${rowIndex}:${column.name}`;
     const value = key in draft ? draft[key] : row[column.name];
@@ -34,7 +65,8 @@ export function RowInspector({ columns, row, draft, rowIndex, position, total, c
   }), [columns, row, draft, rowIndex]);
   const needle = query.trim().toLowerCase();
   const shown = needle ? fields.filter(({ column, value }) => column.name.toLowerCase().includes(needle) || (column.comment ?? '').toLowerCase().includes(needle) || (value ?? 'null').toLowerCase().includes(needle)) : fields;
-  return <aside id="row-inspector" className="row-inspector" aria-label={tr('행 상세', 'Row details')}>
+  return <aside id="row-inspector" className="row-inspector" aria-label={tr('행 상세', 'Row details')} style={width ? { width } : undefined}>
+    <span className="row-inspector-resizer" role="separator" aria-orientation="vertical" tabIndex={0} aria-label={tr('행 상세 패널 너비 조절', 'Resize row details panel')} aria-valuenow={width} title={tr('드래그해 너비 조절 · 더블클릭으로 기본 너비', 'Drag to resize · Double-click to reset')} onPointerDown={startResize} onDoubleClick={() => { setWidth(undefined); saveWidth(undefined); }} onKeyDown={resizeKey}/>
     <header className="row-inspector-head">
       <strong aria-live="polite">{tr(`행 ${position + 1} / ${total}`, `Row ${position + 1} of ${total}`)}</strong>
       <span className="tabs-spacer"/>

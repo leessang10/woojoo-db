@@ -1,4 +1,5 @@
 import { SortableTable } from './components/SortableTable';
+import { DetailsTable } from './components/DetailsTable';
 import { ObjectDefinitions } from './ObjectDefinitions';
 import type { Table as DbTable } from './model';
 import { StructureTools } from './StructureTools';
@@ -6,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState, type HTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
-import { Database, KeyRound, RefreshCw, Search, Table2, Plus, Pencil, Trash2 } from 'lucide-react';
+import { KeyRound, RefreshCw, Search, Table2, Plus, Pencil, Trash2 } from 'lucide-react';
 import { useLanguage } from './i18n';
 import type { Engine, SchemaInfo, Table, TableInfo, TableObjects } from './model';
 import type { WorkspaceTab } from './workspace-tabs';
@@ -53,13 +54,31 @@ export function ObjectPage({ onSql, readOnly, tab, section, actionSlot, database
   }
   const alterTable=(table:TableInfo)=>openAction({kind:'alterTable',table,info:table});
   const dropTable=(table:TableInfo)=>openAction({kind:'dropTable',table,info:table});
-  const properties = <dl className="object-properties">
-        <div><dt>{engine==='postgres'?t('DB 인코딩'):'Charset'}</dt><dd>{(engine==='postgres'?metadata?.info.charset:info?.charset)??'—'}</dd></div>
-        <div><dt>{engine==='postgres'?t('DB Collation'):'Collation'}</dt><dd>{(engine==='postgres'?metadata?.info.collation:info?.collation)??'—'}</dd></div>
-        <div><dt>{t('소유자')}</dt><dd>{info?.owner??'—'}</dd></div>
-        {!schema&&<><div><dt>{t('엔진')}</dt><dd>{tableMeta?.engine??'—'}</dd></div><div><dt>{t('추정 행 수')}</dt><dd>{tableMeta?.estimatedRows?.toLocaleString()??'—'}</dd></div><div><dt>{t('크기')}</dt><dd>{size(tableMeta?.sizeBytes)}</dd></div></>}
-        <div className="object-comment"><dt>{t('설명')}</dt><dd>{info?.comment||'—'}{!schema&&engine!=='sqlite'&&<Button variant="outline" size="xs" className="object-comment-edit" aria-label={language==='ko'?'설명 수정':'Edit comment'} title={readOnly?t('읽기 전용 연결'):undefined} disabled={busy||!tableMeta||readOnly} onClick={()=>tableMeta&&openAction({kind:'alterTable',table:tableMeta,info:tableMeta,focus:'comment'})}><Pencil size={12}/>{language==='ko'?'수정':'Edit'}</Button>}</dd></div>
-      </dl>;
+  const ko=language==='ko',tr=(a:string,b:string)=>ko?a:b;
+  const encodingLabel=engine==='postgres'?t('DB 인코딩'):'Charset',collationLabel=engine==='postgres'?t('DB Collation'):'Collation';
+  const encoding=(engine==='postgres'?metadata?.info.charset:info?.charset)??'',collation=(engine==='postgres'?metadata?.info.collation:info?.collation)??'';
+  const properties = <DetailsTable label={schema?tr('스키마 상세','Schema details'):tr('테이블 상세','Table details')} rows={schema?[
+        {label:tr('이름','Name'),value:tab.objectSchema},
+        {label:tr('데이터베이스','Database'),value:database},
+        {label:t('소유자'),value:info?.owner??''},
+        {label:encodingLabel,value:encoding},
+        {label:collationLabel,value:collation},
+        {label:tr('테이블 수','Tables'),value:metadata?String(metadata.tables.length):''},
+        {label:t('설명'),value:info?.comment??''},
+      ]:[
+        {label:tr('이름','Name'),value:tab.selected?.name??''},
+        {label:tr('스키마','Schema'),value:<Button variant="ghost" size="bare" className="object-link" onClick={()=>onSchema(tab.objectSchema)}>{tab.objectSchema}</Button>},
+        {label:tr('데이터베이스','Database'),value:database},
+        {label:t('엔진'),value:tableMeta?.engine??''},
+        {label:t('소유자'),value:info?.owner??''},
+        {label:encodingLabel,value:encoding},
+        {label:collationLabel,value:collation},
+        {label:t('추정 행 수'),value:tableMeta?.estimatedRows?.toLocaleString()??''},
+        {label:t('크기'),value:tableMeta?.sizeBytes==null?'':size(tableMeta.sizeBytes)},
+        {label:tr('컬럼 수','Columns'),value:tab.details.length?String(tab.details.length):''},
+        ...(tableMeta?.createdAt?[{label:tr('생성 시각','Created'),value:tableMeta.createdAt}]:[]),
+        {label:t('설명'),value:info?.comment??''},
+      ]}/>;
   return <section className="object-page compact-object-page" role="tabpanel" id="query-panel" aria-labelledby={`tab-${tab.id}`} aria-busy={busy}>
     {actionSlot&&createPortal(<>
       {(section==='tables'||section==='columns')&&<label className="search-field"><Search size={14}/><Input aria-label={t(schema?'스키마 내 테이블 검색':'컬럼 검색')} placeholder={t('검색')} value={tab.filter} onChange={e=>onFilter(e.target.value)}/></label>}
@@ -75,12 +94,12 @@ export function ObjectPage({ onSql, readOnly, tab, section, actionSlot, database
     </>,actionSlot)}
     {(error||tab.error)&&<div className="error-banner" role="alert">{error||tab.error}</div>}
     <div className="object-table-scroll" id={'object-content-'+tab.id}>
-      {section==='details'?<>{!schema&&<div className="object-path"><Database size={13}/>{database}<span>/</span>{schema?tab.objectSchema:<Button variant="ghost" size="bare" onClick={()=>onSchema(tab.objectSchema)}>{tab.objectSchema}</Button>}</div>}{properties}</>:['views','routines','triggers','ddl'].includes(section)?<ObjectDefinitions key={tab.id+section+version+':'+revision} session={session} engine={engine} schema={tab.objectSchema} table={tab.selected} section={section} actionTarget={actionTarget} onSql={onSql}/>:<>
+      {section==='details'?properties:['views','routines','triggers','ddl'].includes(section)?<ObjectDefinitions key={tab.id+section+version+':'+revision} session={session} engine={engine} schema={tab.objectSchema} table={tab.selected} section={section} actionTarget={actionTarget} onSql={onSql}/>:<>
       {schema?<SortableTable className="object-table"><thead><tr>{['이름','엔진','Charset','Collation','추정 행 수','크기','설명',''].map((label,i)=><th key={i}>{t(label)}</th>)}</tr></thead>
-        <tbody>{shown.map(table=><tr key={table.name} onDoubleClick={()=>onDetails(table)} {...menuFor([...tableMenu(table),{label:t('테이블 수정'),action:()=>alterTable(table),disabled:busy||!metadata||readOnly,divider:true},{label:t('테이블 삭제'),action:()=>dropTable(table),disabled:busy||!metadata||readOnly}])}>
-          <td><Button variant="ghost" size="bare" className="object-name" onClick={()=>onDetails(table)}><Table2 size={15}/>{table.name}</Button></td>
+        <tbody>{shown.map(table=><tr key={table.name} onDoubleClick={()=>onData(table)} {...menuFor([...tableMenu(table),{label:t('테이블 수정'),action:()=>alterTable(table),disabled:busy||!metadata||readOnly,divider:true},{label:t('테이블 삭제'),action:()=>dropTable(table),disabled:busy||!metadata||readOnly}])}>
+          <td><Button variant="ghost" size="bare" className="object-name" onClick={()=>onData(table)}><Table2 size={15}/>{table.name}</Button></td>
           <td>{table.engine??'—'}</td><td>{table.charset??'—'}</td><td>{table.collation??'—'}</td><td data-sort-value={table.estimatedRows}>{table.estimatedRows?.toLocaleString()??'—'}</td><td data-sort-value={table.sizeBytes}>{size(table.sizeBytes)}</td><td>{table.comment||'—'}</td>
-          <td className="object-row-actions"><Button variant="outline" size="sm" onClick={()=>onData(table)}>{t('데이터 보기')}</Button><Button variant="outline" size="sm" className="row-icon-action" aria-label={t('테이블 수정')+': '+table.name} title={readOnly?t('읽기 전용 연결'):t('테이블 수정')} disabled={busy||!metadata||readOnly} onClick={()=>alterTable(table)}><Pencil size={13}/></Button><Button variant="outline" size="sm" className="row-icon-action danger-text" aria-label={t('테이블 삭제')+': '+table.name} title={readOnly?t('읽기 전용 연결'):t('테이블 삭제')} disabled={busy||!metadata||readOnly} onClick={()=>dropTable(table)}><Trash2 size={13}/></Button></td>
+          <td className="object-row-actions"><Button variant="outline" size="sm" className="row-icon-action" aria-label={t('테이블 수정')+': '+table.name} title={readOnly?t('읽기 전용 연결'):t('테이블 수정')} disabled={busy||!metadata||readOnly} onClick={()=>alterTable(table)}><Pencil size={13}/></Button><Button variant="outline" size="sm" className="row-icon-action danger-text" aria-label={t('테이블 삭제')+': '+table.name} title={readOnly?t('읽기 전용 연결'):t('테이블 삭제')} disabled={busy||!metadata||readOnly} onClick={()=>dropTable(table)}><Trash2 size={13}/></Button></td>
         </tr>)}</tbody></SortableTable>:section==='columns'?<SortableTable className="object-table"><thead><tr>{['이름','자료형','기본키','NULL 허용','기본값','Charset','Collation','추가 속성','설명',''].map((label,i)=><th key={i}>{t(label)}</th>)}</tr></thead>
         <tbody>{columns.map(column=><tr key={column.name} {...menuFor([{label:t('컬럼 수정'),action:()=>tab.selected&&openAction({kind:'alterColumn',table:tab.selected,column}),disabled:busy||readOnly},{label:t('컬럼 삭제'),action:()=>tab.selected&&openAction({kind:'dropColumn',table:tab.selected,column}),disabled:busy||readOnly}])}>
           <td><span className="column-name">{column.primary&&<KeyRound size={13}/>}<strong>{column.name}</strong></span></td>

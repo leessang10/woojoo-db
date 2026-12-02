@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openQueryTab } from './fixtures';
 
 test('tabs preserve SQL, results and filters independently', async ({ page }) => {
   await page.goto('/');
@@ -110,7 +110,7 @@ test('rail navigation restores the workspace without toggling the sidebar or los
 
 test('opening the table after a query restores an editable table without losing the SQL', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
+  await openQueryTab(page);
   await page.locator('.cm-content').fill('SELECT * FROM users LIMIT 2;');
   await page.locator('.run-button').click();
   await expect(page.locator('.data-grid tbody tr')).toHaveCount(2);
@@ -168,10 +168,13 @@ test('connections keep separate tabs while a query completes in the background',
   await page.locator('.run-button').click();
   await page.getByRole('button',{name:'연결 전환',exact:true}).click();
   await page.locator('[data-connection-option]').filter({hasText:'Woojoo playground'}).click();
+  // Picking a connection shows its own tab; its other tabs are kept as they were.
+  await page.getByRole('tab', { name: '쿼리 1', exact: true }).click();
   await expect(page.locator('.data-grid tbody tr')).toHaveCount(2);
   await expect(page.locator('.cm-content')).toHaveText('SELECT * FROM users LIMIT 2;');
   await page.getByRole('button',{name:'연결 전환',exact:true}).click();
   await page.locator('[data-connection-option]').filter({hasText:'Mock DB'}).click();
+  await page.getByRole('tab', { name: /^쿼리/ }).click();
   await expect(page.getByText('Mock query result', { exact: true })).toBeVisible();
   await expect(page.locator('.cm-content')).toHaveText('SELECT name FROM widgets');
 });

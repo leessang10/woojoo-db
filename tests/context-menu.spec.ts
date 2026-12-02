@@ -32,13 +32,13 @@ test('tab and editor menus support keyboard navigation and preserve original tab
   await expect(page.getByRole('tab', { name: '쿼리 1' })).toHaveAttribute('aria-selected', 'true');
 
   await page.locator('.cm-content').fill('SELECT 1;');
+  await page.locator('.cm-content').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '전체 SQL 복사' })).toBeEnabled();
+  await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: '쿼리 1' }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: '탭 닫기', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: '버리고 닫기', exact: true }).click();
   await expect(page.getByRole('tab')).toHaveCount(1);
-  await page.locator('.cm-content').click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: '전체 SQL 복사' })).toBeEnabled();
-  await page.keyboard.press('Escape');
   await page.getByRole('columnheader', { name: /name/ }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: '내림차순 정렬' }).click();
   await expect(page.locator('.data-grid tbody tr').first()).toContainText('Sofia Chen');
@@ -48,7 +48,7 @@ test('context menu stays inside the viewport and dismisses outside', async ({ pa
   await page.setViewportSize({ width: 960, height: 700 });
   await page.goto('/');
   await expect(page.getByText('Alex Morgan', { exact: true })).toBeVisible();
-  await page.locator('.result-footer').click({ button: 'right', position: { x: 650, y: 15 } });
+  await page.locator('.result-counts').click({ button: 'right' });
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
   const bounds = await menu.boundingBox();
@@ -57,7 +57,7 @@ test('context menu stays inside the viewport and dismisses outside', async ({ pa
   await page.locator('.sidebar .section-label').first().click({ position: { x: 4, y: 4 } });
   await expect(menu).not.toBeVisible();
   await page.getByRole('button', { name: '새 쿼리', exact: true }).click();
-  await page.locator('.result-footer').click({ button: 'right' });
+  await page.locator('.result-counts').click({ button: 'right' });
   await expect(menu).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).not.toBeVisible();

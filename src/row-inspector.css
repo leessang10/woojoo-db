@@ -1,6 +1,10 @@
 .grid-area{display:flex;flex:1;min-height:70px;overflow:hidden}
 .grid-area>.grid-scroll{flex:1;min-width:0}
-.row-inspector{display:flex;flex-direction:column;width:min(340px,40%);min-width:240px;border-left:1px solid var(--line);background:var(--surface);overflow:hidden}
+.row-inspector{position:relative;display:flex;flex-direction:column;flex-shrink:0;width:min(340px,40%);min-width:240px;max-width:75%;border-left:1px solid var(--line);background:var(--surface);overflow:hidden}
+.row-inspector-resizer{position:absolute;top:0;bottom:0;left:0;z-index:2;width:6px;cursor:col-resize;touch-action:none}
+.row-inspector-resizer::after{content:'';position:absolute;top:0;bottom:0;left:0;width:2px;background:transparent}
+.row-inspector-resizer:hover::after,.row-inspector-resizer:focus-visible::after,.column-resizing .row-inspector-resizer::after{background:var(--accent)}
+.row-inspector-resizer:focus-visible{outline:0}
 .row-inspector-head{display:flex;align-items:center;gap:2px;min-height:36px;padding:0 6px 0 14px;border-bottom:1px solid var(--line);font-size:12px}
 .row-inspector-head strong{font-weight:500;font-variant-numeric:tabular-nums}
 .row-inspector-search{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:34px;border-bottom:1px solid var(--line);color:var(--muted-foreground)}
@@ -32,11 +36,6 @@
 .grid-area .data-grid th[data-resized]{overflow:hidden}
 .grid-area .data-grid th[data-resized]>div{min-width:0}
 .grid-area .data-grid th[data-resized] strong{overflow:hidden;text-overflow:ellipsis}
-.column-resizer{position:absolute;top:0;right:-4px;z-index:2;width:8px;height:100%;cursor:col-resize;touch-action:none}
-.column-resizer::after{content:'';position:absolute;top:6px;bottom:6px;left:3px;width:2px;border-radius:1px;background:transparent}
-.column-resizer:hover::after,.column-resizer:focus-visible::after,.column-resizing .column-resizer:active::after{background:var(--accent)}
-.column-resizer:focus-visible{outline:0}
-body.column-resizing,body.column-resizing *{cursor:col-resize!important;user-select:none}
 .grid-area .data-grid .col-comment{min-width:0;max-width:180px;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:400;color:var(--muted-foreground)}
 .grid-table-comment{min-width:0;max-width:40%;margin-left:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted-foreground)}
 .row-inspector-comment{margin:0 0 2px;font-size:11px;line-height:1.45;color:var(--muted-foreground);overflow-wrap:anywhere}

@@ -9,9 +9,10 @@ test('theme switches the workspace and editor, preserves edits, and survives rel
   await page.getByRole('button', { name: '라이트 모드로 전환' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('.main')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(page.locator('.cm-editor')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(page.locator('.data-grid').getByText('Theme test', { exact: true })).toBeVisible();
   await page.locator('.result-toolbar').getByRole('button', { name: '취소', exact: true }).click();
+  await page.getByRole('tab', { name: 'users', exact: true }).click({ button: 'right' }); await page.getByRole('menuitem', { name: '쿼리로 열기', exact: true }).click();
+  await expect(page.locator('.cm-editor')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.getByLabel('새 연결').click();
   await expect(page.locator('.modal')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.reload();

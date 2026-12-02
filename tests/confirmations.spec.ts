@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openQueryTab } from './fixtures';
 
 test('confirmation traps focus, cancels on Escape, and preserves dirty SQL', async ({ page }) => {
   page.on('dialog', () => { throw new Error('Unexpected native dialog'); });
@@ -26,6 +26,7 @@ test('confirmation traps focus, cancels on Escape, and preserves dirty SQL', asy
 
 test('opening history in a new tab never replaces the current SQL', async ({ page }) => {
   await page.goto('/');
+  await openQueryTab(page);
   await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable','true');
   await page.locator('.cm-content').fill('SELECT * FROM users LIMIT 1;');
   await page.locator('.query-tools').getByRole('button', {name:'스크립트 실행',exact:true}).click();
@@ -36,6 +37,6 @@ test('opening history in a new tab never replaces the current SQL', async ({ pag
   await history.locator('.history-open').first().click();
   await expect(page.locator('.cm-content')).toHaveText('SELECT * FROM users LIMIT 1;');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await page.locator('.tab-list [role=tab]').first().click();
+  await page.getByRole('tab', { name: '쿼리 1', exact: true }).click();
   await expect(page.locator('.cm-content')).toHaveText('SELECT 42;');
 });
