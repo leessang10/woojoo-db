@@ -4,7 +4,7 @@
 
 PostgreSQL, MySQL, MariaDB, SQLite를 한 작업 공간에서 다루는 데스크톱 데이터베이스 클라이언트입니다. SQL 작성부터 데이터 편집, 스키마 탐색, ERD 내보내기까지 지원합니다.
 
-[Windows 다운로드](https://github.com/leessang10/woojoo-db/releases/latest) · [릴리즈 노트](https://github.com/leessang10/woojoo-db/releases/tag/v0.1.9) · [문제 신고](https://github.com/leessang10/woojoo-db/issues) · [MIT 라이선스](LICENSE)
+[Windows 다운로드](https://github.com/leessang10/woojoo-db/releases/latest) · [릴리즈 노트](https://github.com/leessang10/woojoo-db/releases/tag/v0.1.10) · [문제 신고](https://github.com/leessang10/woojoo-db/issues) · [MIT 라이선스](LICENSE)
 
 ![Woojoo의 한국어 다크 모드 SQL 편집기와 조회 결과](docs/images/workspace-ko.png)
 
@@ -14,7 +14,7 @@ PostgreSQL, MySQL, MariaDB, SQLite를 한 작업 공간에서 다루는 데스�
 
 | 영역 | 지원 기능 |
 | --- | --- |
-| 연결 관리 | PostgreSQL · MySQL · MariaDB · SQLite, 연결 테스트, 현재 연결 표시·검색 드롭다운 전환, 프로필 저장·수정·삭제, 그룹·환경·읽기 전용 설정 |
+| 연결 관리 | PostgreSQL · MySQL · MariaDB · SQLite, 연결 테스트, SSL 모드·인증서, SSH 터널, 탭에서 연결 추가·수정, 현재 연결 표시·검색 드롭다운 전환, 프로필 저장·수정·삭제, 그룹·환경·읽기 전용 설정 |
 | API | HTTP 요청 작성·전송, 컬렉션, 환경 변수, 응답 및 실행 기록 |
 | SQL 작업 공간 | 다중 탭, 구문 강조·자동완성·형식 정리, SQL 파일 열기·저장, 선택 SQL·스크립트 실행, 매개변수, EXPLAIN |
 | 세션 | 수동 커밋·롤백, 실행 취소 요청, 연결별 SQL 탭과 파일 정보 복원 |
@@ -32,14 +32,14 @@ ERD에서 테이블·컬럼·인덱스와 물리 FK를 추가한 뒤 `커밋`에
 
 현재 배포 파일은 **Windows x64**용입니다. macOS·Linux용 실행 파일은 제공하지 않습니다.
 
-1. [최신 릴리즈](https://github.com/leessang10/woojoo-db/releases/latest)에서 `Woojoo-0.1.9-windows-x64.exe`를 다운로드합니다.
+1. [최신 릴리즈](https://github.com/leessang10/woojoo-db/releases/latest)에서 `Woojoo-0.1.10-windows-x64.exe`를 다운로드합니다.
 2. WebView2 런타임이 없다면 [Microsoft 공식 다운로드](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)에서 설치합니다.
 3. EXE를 실행합니다. 별도 설치 프로그램이나 Node.js, Rust, 개발 서버가 필요하지 않습니다.
 
 EXE는 아직 코드 서명되지 않았습니다. Windows에서 게시자 경고가 표시될 수 있습니다. 다운로드한 파일은 릴리즈의 `SHA256SUMS.txt`와 비교할 수 있습니다.
 
 ```powershell
-Get-FileHash .\Woojoo-0.1.9-windows-x64.exe -Algorithm SHA256
+Get-FileHash .\Woojoo-0.1.10-windows-x64.exe -Algorithm SHA256
 ```
 
 업데이트할 때는 앱을 종료하고 새 EXE로 교체합니다. 연결 프로필과 로컬 데이터는 EXE 옆이 아닌 앱의 사용자 데이터 영역에 저장됩니다. 최초 v0.1.0에서 localhost 연결 오류가 발생했다면 수정된 EXE를 다시 다운로드하세요.
@@ -48,11 +48,12 @@ Get-FileHash .\Woojoo-0.1.9-windows-x64.exe -Algorithm SHA256
 
 ### 1. 데이터베이스 연결
 
-- **서버 DB:** `연결 추가`에서 엔진과 주소·포트·DB·계정 정보를 입력하고 연결합니다. 프로필만 저장할 수도 있습니다.
+- **서버 DB:** `연결 추가`를 누르면 `새 연결` 탭이 열립니다. 엔진과 주소·포트·DB·계정 정보를 입력하고 연결합니다. 프로필만 저장할 수도 있습니다. 기존 연결은 연결 탭의 `수정` 보기에서 고칩니다.
 - **SQLite 파일:** `연결 추가 → SQLite`에서 파일을 선택하거나 생성합니다.
 - **처음 사용하기:** 연결이 없는 화면에서 `로컬 SQLite 만들기`를 누릅니다. 빈 `user`, `board` 테이블과 `board.user_id → user.id`의 1:N 관계를 만듭니다. 기존 파일은 초기화하지 않습니다.
-- **비밀번호 기억:** 연결 창에서 `이 PC에 비밀번호 기억`을 선택하면 연결 성공 후 안전하게 저장하고, 다음 실행 시 마지막 연결에 자동 접속합니다. `저장된 비밀번호 삭제`로 지울 수 있으며 호스트·포트·사용자·DB·엔진·TLS 설정이 바뀌면 다시 입력해야 합니다.
-- **RDS TLS:** 상용 AWS 리전의 RDS 호스트에는 앱에 포함된 공식 CA 인증서를 자동 적용합니다. 직접 연결에서도 `TLS 사용 · 서버 인증서 검증`을 켠 채 연결할 수 있습니다. 인증서 갱신 및 접속 검증 방법은 [CA 안내](src-tauri/certs/README.md)를 참고하세요.
+- **비밀번호 기억:** 연결 창에서 `이 PC에 비밀번호 기억`을 선택하면 연결 성공 후 안전하게 저장하고, 다음 실행 시 마지막 연결에 자동 접속합니다. `저장된 비밀번호 삭제`로 지울 수 있으며 호스트·포트·사용자·DB·엔진 또는 SSL 사용 여부가 바뀌면 다시 입력해야 합니다.
+- **SSL:** `SSL 모드`에서 disable · prefer · require · verify-ca · verify-full을 고르고, CA 인증서와 클라이언트 인증서·키(PEM)를 지정할 수 있습니다. 기본값은 verify-full입니다. 상용 AWS 리전의 RDS 호스트에는 CA를 지정하지 않으면 앱에 포함된 공식 CA 인증서를 자동 적용합니다.
+- **SSH 터널:** `SSH 터널 사용`을 켜고 SSH 호스트·사용자와 비밀번호 또는 개인 키를 입력합니다. 처음 연결할 때 SSH 서버의 호스트 키 지문을 확인하며, `~/.ssh/known_hosts`에 있는 키는 그대로 신뢰합니다. SSH 비밀번호와 키 암호는 저장하지 않습니다. 터널에서는 호스트 이름을 검증할 수 없어 verify-full 대신 verify-ca 이하를 사용합니다. 백업·복원도 같은 터널을 사용합니다. 인증서 갱신 및 접속 검증 방법은 [CA 안내](src-tauri/certs/README.md)를 참고하세요.
 
 연결을 우클릭하면 프로필 수정·삭제, 연결 끊기, 백업·복원 메뉴를 사용할 수 있습니다. 프로필 삭제는 SQLite 파일을 삭제하지 않습니다.
 
@@ -103,7 +104,7 @@ ORDER BY u.id;
 - 기본 조회와 자유 SQL 결과는 최대 **500행**입니다. 큰 테이블에는 데이터 도구를 사용하세요. CSV 가져오기는 10,000행, 테이블 데이터 복사는 100,000행까지입니다.
 - 데이터 편집에는 기본키 등 식별 정보가 필요합니다. 조인 결과는 읽기 전용입니다. MySQL/MariaDB의 DDL은 암묵적으로 커밋될 수 있습니다.
 - 백업·복원에는 엔진별 외부 CLI가 필요할 수 있습니다. SQLite 백업은 내장 기능이며 복원에는 `sqlite3` CLI가 필요합니다.
-- SSH 터널, 사용자 지정 CA 인증서 UI, 전체 DB 간 구조 비교·동기화는 아직 지원하지 않습니다. 자동 테스트가 모든 서버 설정의 호환성을 보장하지는 않습니다.
+- SSH 에이전트, 점프 호스트, 전체 DB 간 구조 비교·동기화는 아직 지원하지 않습니다. 자동 테스트가 모든 서버 설정의 호환성을 보장하지는 않습니다.
 
 ## 개발 및 검증
 

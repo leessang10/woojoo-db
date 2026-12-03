@@ -69,10 +69,14 @@ try {
   await expect(page.locator('.sidebar')).toBeVisible();
   await expect(database).toHaveAttribute('aria-pressed','true');
 
+  // New connections open as a tab; cancelling closes it and returns to the start screen.
   await page.getByRole('button',{name:'새 연결',exact:true}).first().click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.locator('.connection-modal')).toBeVisible();
+  await expect(page.getByLabel('SSL 모드',{exact:true})).toBeVisible();
+  await page.getByText('SSH 터널 사용',{exact:true}).click();
+  await expect(page.getByLabel('SSH 호스트',{exact:true})).toBeVisible();
+  await page.locator('.connection-modal').getByRole('button',{name:'취소',exact:true}).click();
+  await expect(page.locator('.connection-modal')).not.toBeVisible();
   await page.reload();
   await expect(page.locator('.rail')).toBeVisible();
   await expect(page.locator('.workspace-empty')).toBeVisible();

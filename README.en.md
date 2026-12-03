@@ -14,7 +14,7 @@ Captured from the actual Windows release using a separate SQLite database and fi
 
 | Area | Capabilities |
 | --- | --- |
-| Connections | PostgreSQL, MySQL, MariaDB, SQLite; connection testing; searchable connection switcher; saved profiles; groups, environments, and read-only settings |
+| Connections | PostgreSQL, MySQL, MariaDB, SQLite; connection testing; SSL modes and certificates; SSH tunnels; add and edit connections in tabs; searchable connection switcher; saved profiles; groups, environments, and read-only settings |
 | API | Compose and send HTTP requests, manage collections and environments, and inspect responses and history |
 | SQL workspace | Multiple tabs, highlighting, completion, formatting, SQL files, selection and script execution, parameters, EXPLAIN |
 | Sessions | Manual commit and rollback, query cancellation requests, restoration of SQL tabs and file metadata |
@@ -48,11 +48,12 @@ To update, close the app and replace the executable. Profiles and local data are
 
 ### 1. Connect to a database
 
-- **Server database:** Choose `Add connection`, select an engine, and enter the host, port, database, and credentials. You can also save a profile without connecting.
+- **Server database:** Choose `Add connection` to open a `New connection` tab, select an engine, and enter the host, port, database, and credentials. You can also save a profile without connecting. Edit an existing connection from the `Edit` view of its connection tab.
 - **SQLite file:** Choose `Add connection → SQLite` to select or create a file.
 - **First connection:** With no connections, choose the local SQLite creation action. It creates empty `user` and `board` tables with a one-to-many relationship through `board.user_id → user.id`. Existing files are reused without resetting them.
-- **Remember passwords:** Select `Remember password on this PC` to save a password after successful authentication and automatically reconnect to the last connection on startup. `Delete saved password` removes it. Changes to host, port, user, database, engine, or TLS settings require entering the password again.
-- **RDS TLS:** RDS hosts in commercial AWS regions automatically use the official CA bundle embedded in the app, including direct connections. Keep TLS and server certificate verification enabled. See the [CA notes](src-tauri/certs/README.md) for certificate updates and connection verification.
+- **Remember passwords:** Select `Remember password on this PC` to save a password after successful authentication and automatically reconnect to the last connection on startup. `Delete saved password` removes it. Changes to host, port, user, database, engine, or whether SSL is used require entering the password again.
+- **SSL:** Choose an `SSL mode` (disable, prefer, require, verify-ca, verify-full) and optionally a CA certificate and a client certificate and key (PEM). verify-full is the default. RDS hosts in commercial AWS regions use the official CA bundle embedded in the app when no CA is set.
+- **SSH tunnels:** Turn on `Use SSH tunnel` and enter the SSH host, user, and a password or private key. The SSH host key fingerprint is confirmed on first connect; keys in `~/.ssh/known_hosts` are trusted as they are. SSH passwords and key passphrases are never saved. Host names cannot be verified through a tunnel, so use verify-ca or a lower mode instead of verify-full. Backup and restore use the same tunnel. See the [CA notes](src-tauri/certs/README.md) for certificate updates and connection verification.
 
 Right-click a connection to edit or delete its profile, disconnect, or access backup and restore. Deleting a profile does not delete its SQLite file.
 
@@ -105,7 +106,7 @@ Change the language in the top bar. Theme and settings controls are at the botto
 - Backup and restore may require engine-specific command-line tools on PATH: `pg_dump`/`psql`, `mysqldump`/`mysql`, or `mariadb-dump`/`mariadb`. SQLite backup is built in; restore requires the `sqlite3` CLI.
 - Foreign-key value selection supports single-column keys. SQLite type/constraint changes requiring table reconstruction are not automated. PostgreSQL DDL reconstructed from metadata is not a replacement for a full `pg_dump` backup.
 - Session state and transactions are not restored after restart. MySQL `DELIMITER` directives are not handled directly; use the main execution action for supported object definitions and review its confirmation.
-- SSH tunnels, custom CA certificate UI, and full cross-database schema comparison/synchronization are not included.
+- SSH agents, jump hosts, and full cross-database schema comparison/synchronization are not included.
 
 ## Development and verification
 

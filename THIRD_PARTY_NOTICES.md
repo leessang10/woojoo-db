@@ -47,5 +47,6 @@ The @uiw/react-codemirror npm package does not include its license file; the not
 | sqlx | 0.8.6 | MIT OR Apache-2.0 |
 | tokio | 1.54.0 | MIT |
 | rfd | 0.17.2 | MIT |
+| russh | 0.65.4 | Apache-2.0 |
 
 [Backend license texts](docs/licenses/backend.txt). Other Rust dependencies and their versions are listed in [Cargo.lock](src-tauri/Cargo.lock). WebView2, AWS CLI, and database backup/restore tools are separately installed products, not covered by Woojoo’s MIT license.

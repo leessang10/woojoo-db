@@ -500,3 +500,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+========================================================================
+russh 0.65.4 / Apache-2.0
+========================================================================
+
+russh (https://github.com/warp-tech/russh) is licensed under the Apache License,
+Version 2.0. The published crate ships no separate license file; the full
+Apache License 2.0 text is reproduced above in the tauri section.
