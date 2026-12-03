@@ -14,6 +14,7 @@ mod maintenance;
 mod plan;
 mod sessions;
 mod structure;
+mod tls;
 mod erd_changes;
 
 /// Set by the UI while closing would lose pending edits or open transactions.
@@ -82,6 +83,7 @@ fn main() {
             files::sql_open_file,
             files::sql_save_file,
             db::choose_sqlite_file,
+            db::choose_certificate_file,
             maintenance::maintenance_tools,
             maintenance::maintenance_pick_restore,
             maintenance::maintenance_backup,

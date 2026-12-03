@@ -4,7 +4,7 @@ import { Check, Database, Plus, Search } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { useLanguage } from './i18n';
-import type { Profile } from './model';
+import { sslModeOf, type Profile } from './model';
 
 type Connection = { profile: Profile; session: string };
 export function ConnectionSwitcher({ connections, active, onSelect, onAdd, children }: {
@@ -34,7 +34,7 @@ export function ConnectionSwitcher({ connections, active, onSelect, onAdd, child
       <div className="connection-picker-list">
         {filtered.map(c=><Button key={c.session} variant="ghost" size="bare" data-connection-option aria-pressed={active===c.session} className="connection-picker-option" onClick={()=>{setOpen(false);setSearch('');onSelect(c.session);}}>
           <span className={`live-dot ${c.session.startsWith('saved:')?'offline':''}`} title={c.session.startsWith('saved:')?tr('연결 안 됨','Not connected'):tr('연결됨','Connected')}/>
-          <Database size={16}/><span className="connection-picker-description"><strong>{c.profile.name}</strong><small>{[c.profile.group,c.profile.environment,c.profile.engine,c.profile.readOnly?'RO':null].filter(Boolean).join(' · ')}</small><small className="connection-picker-host" title={c.profile.host || c.profile.database}>{c.profile.host || c.profile.database}{c.profile.engine!=='sqlite' && ` · ${c.profile.tls?'TLS':tr('TLS 없음','No TLS')}`}</small></span>
+          <Database size={16}/><span className="connection-picker-description"><strong>{c.profile.name}</strong><small>{[c.profile.group,c.profile.environment,c.profile.engine,c.profile.readOnly?'RO':null].filter(Boolean).join(' · ')}</small><small className="connection-picker-host" title={c.profile.host || c.profile.database}>{c.profile.host || c.profile.database}{c.profile.engine!=='sqlite' && ` · ${sslModeOf(c.profile)==='disable'?tr('SSL 없음','No SSL'):`SSL ${sslModeOf(c.profile)}`}`}</small></span>
           {active===c.session?<Check size={15}/>:<span className="connection-picker-check"/>}
         </Button>)}
         {!filtered.length&&<p className="connection-picker-empty">{tr('일치하는 연결이 없습니다.','No matching connections.')}</p>}

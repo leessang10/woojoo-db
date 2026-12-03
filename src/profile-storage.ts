@@ -1,4 +1,4 @@
-import type { Profile } from './model';
+import { SSL_MODES, type Profile, type SslMode } from './model';
 
 export const PROFILE_KEY = 'woojoo-profiles-v1';
 export function safeProfile(value: unknown): Profile | null {
@@ -11,6 +11,8 @@ export function safeProfile(value: unknown): Profile | null {
     id: String(p.id), name: String(p.name), engine: p.engine as Profile['engine'],
     host: String(p.host), database: String(p.database), username: String(p.username),
     port: Number(p.port), tls: p.tls === true, password: '',
+    ...(SSL_MODES.includes(p.sslMode as SslMode) ? { sslMode: p.sslMode as SslMode, tls: p.sslMode !== 'disable' } : {}),
+    ...Object.fromEntries((['sslCa','sslCert','sslKey'] as const).filter(k => typeof p[k] === 'string' && p[k]).map(k => [k, p[k]])),
     group: typeof p.group === 'string' ? p.group : '',
     environment: ['development','staging','production'].includes(String(p.environment))
       ? p.environment as Profile['environment'] : 'development',

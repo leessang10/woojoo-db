@@ -36,7 +36,7 @@ pub struct State {
     credentials: Mutex<crate::credentials::Store>,
     pub(crate) journal_contexts: Mutex<HashMap<String, crate::journal::Context>>,
     pools: Mutex<HashMap<String, Pool>>,
-    identities: Mutex<HashMap<String, (String, String, u16, String, String, bool)>>,
+    identities: Mutex<HashMap<String, (String, String, u16, String, String, crate::tls::TlsSettings)>>,
     pub(crate) sessions: Mutex<HashMap<String, std::sync::Arc<crate::sessions::Session>>>,
 }
 #[derive(Deserialize)]
@@ -52,6 +52,8 @@ pub struct Profile {
     username: String,
     password: String,
     tls: bool,
+    #[serde(flatten)]
+    ssl: crate::tls::TlsSettings,
     #[serde(default, rename = "readOnly")]
     read_only: bool,
     #[serde(default, rename = "rememberPassword")]
@@ -64,7 +66,8 @@ impl Profile {
     fn credential_identity(&self) -> crate::credentials::Identity {
         crate::credentials::Identity {
             engine: self.engine.clone(), host: self.host.clone(), port: self.port,
-            database: self.database.clone(), username: self.username.clone(), tls: self.tls,
+            database: self.database.clone(), username: self.username.clone(),
+            tls: self.ssl.mode(self.tls).map(|m| m.encrypted()).unwrap_or(self.tls),
         }
     }
 }
@@ -178,6 +181,12 @@ async fn connect(state: &State, mut profile: Profile) -> DbResult<String> {
     {
         return Err("호스트, 사용자 및 포트를 확인하세요.".into());
     }
+    let ssl_mode = if profile.engine == "sqlite" {
+        crate::tls::SslMode::Disable
+    } else {
+        profile.ssl.validate(profile.tls)?
+    };
+    profile.tls = ssl_mode.encrypted();
     let revision = if profile.engine != "sqlite" {
         let credentials = state.credentials.lock().await;
         if profile.password.is_empty() {
@@ -196,15 +205,22 @@ async fn connect(state: &State, mut profile: Profile) -> DbResult<String> {
                     .database(if profile.database.trim().is_empty() { "postgres" } else { &profile.database })
                     .username(&profile.username)
                     .password(&profile.password)
-                    .ssl_mode(if profile.tls {
-                        PgSslMode::VerifyFull
-                    } else {
-                        PgSslMode::Disable
+                    .ssl_mode(match ssl_mode {
+                        crate::tls::SslMode::Disable => PgSslMode::Disable,
+                        crate::tls::SslMode::Prefer => PgSslMode::Prefer,
+                        crate::tls::SslMode::Require => PgSslMode::Require,
+                        crate::tls::SslMode::VerifyCa => PgSslMode::VerifyCa,
+                        crate::tls::SslMode::VerifyFull => PgSslMode::VerifyFull,
                     })
                     .options([("statement_timeout", (profile.query_timeout_seconds.unwrap_or(30) as u64 * 1000).to_string())]);
-                let options = match rds_ca(&profile.host, profile.tls) {
-                    Some(ca) => options.ssl_root_cert_from_pem(ca.to_vec()),
-                    None => options,
+                let options = match (profile.ssl.ca(), rds_ca(&profile.host, profile.tls)) {
+                    (Some(path), _) => options.ssl_root_cert(path),
+                    (None, Some(ca)) => options.ssl_root_cert_from_pem(ca.to_vec()),
+                    (None, None) => options,
+                };
+                let options = match (profile.ssl.cert(), profile.ssl.key()) {
+                    (Some(cert), Some(key)) if ssl_mode.encrypted() => options.ssl_client_cert(cert).ssl_client_key(key),
+                    _ => options,
                 };
                 PgPoolOptions::new()
                     .max_connections(3)
@@ -220,15 +236,22 @@ async fn connect(state: &State, mut profile: Profile) -> DbResult<String> {
                     .port(profile.port)
                     .username(&profile.username)
                     .password(&profile.password)
-                    .ssl_mode(if profile.tls {
-                        MySqlSslMode::VerifyIdentity
-                    } else {
-                        MySqlSslMode::Disabled
+                    .ssl_mode(match ssl_mode {
+                        crate::tls::SslMode::Disable => MySqlSslMode::Disabled,
+                        crate::tls::SslMode::Prefer => MySqlSslMode::Preferred,
+                        crate::tls::SslMode::Require => MySqlSslMode::Required,
+                        crate::tls::SslMode::VerifyCa => MySqlSslMode::VerifyCa,
+                        crate::tls::SslMode::VerifyFull => MySqlSslMode::VerifyIdentity,
                     });
                 let options = if profile.database.trim().is_empty() { options } else { options.database(&profile.database) };
-                let options = match rds_ca(&profile.host, profile.tls) {
-                    Some(ca) => options.ssl_ca_from_pem(ca.to_vec()),
-                    None => options,
+                let options = match (profile.ssl.ca(), rds_ca(&profile.host, profile.tls)) {
+                    (Some(path), _) => options.ssl_ca(path),
+                    (None, Some(ca)) => options.ssl_ca_from_pem(ca.to_vec()),
+                    (None, None) => options,
+                };
+                let options = match (profile.ssl.cert(), profile.ssl.key()) {
+                    (Some(cert), Some(key)) if ssl_mode.encrypted() => options.ssl_client_cert(cert).ssl_client_key(key),
+                    _ => options,
                 };
                 MySqlPoolOptions::new()
                     .max_connections(3)
@@ -279,7 +302,7 @@ async fn connect(state: &State, mut profile: Profile) -> DbResult<String> {
             profile.port,
             profile.database.clone(),
             profile.username.clone(),
-            profile.tls,
+            profile.ssl.normalized(profile.tls)?,
         ),
     );
     state.journal_contexts.lock().await.insert(id.clone(), crate::journal::Context {profile_id:profile.id.clone(),connection_name:profile.name.clone(),engine:profile.engine.clone(),database:profile.database.clone()});
@@ -948,6 +971,7 @@ mod integration_tests {
                     },
                     password: "woojoo-local-test".into(),
                     tls: false,
+                    ssl: Default::default(),
                     read_only: false,
                     remember_password: false,
                     query_timeout_seconds: None,
@@ -1073,6 +1097,16 @@ pub async fn choose_sqlite_file(create: bool) -> DbResult<Option<String>> {
     };
     Ok(selected.map(|f| f.path().to_string_lossy().into_owned()))
 }
+/// Picks a PEM certificate or key file for SSL connection settings.
+#[tauri::command]
+pub async fn choose_certificate_file() -> DbResult<Option<String>> {
+    let selected = rfd::AsyncFileDialog::new()
+        .add_filter("Certificate / key", &["pem", "crt", "cer", "key"])
+        .add_filter("All files", &["*"])
+        .pick_file()
+        .await;
+    Ok(selected.map(|f| f.path().to_string_lossy().into_owned()))
+}
 #[cfg(test)]
 mod sqlite_tests {
     use super::*;
@@ -1089,6 +1123,7 @@ mod sqlite_tests {
             username: "".into(),
             password: "".into(),
             tls: false,
+            ssl: Default::default(),
             read_only,
             remember_password: false,
             query_timeout_seconds: None,
@@ -1170,6 +1205,7 @@ pub(crate) async fn validate_connection_profile(
     database: &str,
     username: &str,
     tls: bool,
+    ssl: &crate::tls::TlsSettings,
 ) -> DbResult<()> {
     let identities = state.identities.lock().await;
     let saved = identities.get(id).ok_or("Connection is closed")?;
@@ -1180,7 +1216,7 @@ pub(crate) async fn validate_connection_profile(
             port,
             database.into(),
             username.into(),
-            tls,
+            ssl.normalized(tls)?,
         )
     {
         return Err(
@@ -1221,6 +1257,21 @@ mod rds_tls_tests {
         assert_eq!(result.rows[0]["ok"], "1");
         restarted.sessions.lock().await.clear();
         if let Pool::My(p) = pool(&restarted, &id).await.unwrap() { p.close().await; }
+    }
+
+    #[test]
+    fn profile_json_accepts_legacy_and_ssl_fields() {
+        let base = serde_json::json!({"engine":"postgres","host":"db","port":5432,"database":"app","username":"u","password":"","tls":true});
+        let legacy: Profile = serde_json::from_value(base.clone()).unwrap();
+        assert_eq!(legacy.ssl.mode(legacy.tls).unwrap(), crate::tls::SslMode::VerifyFull);
+        let mut with_ssl = base;
+        with_ssl["sslMode"] = "verify-ca".into();
+        with_ssl["sslCa"] = "C:/certs/ca.pem".into();
+        with_ssl["queryTimeoutSeconds"] = 5.into();
+        let profile: Profile = serde_json::from_value(with_ssl).unwrap();
+        assert_eq!(profile.ssl.mode(profile.tls).unwrap(), crate::tls::SslMode::VerifyCa);
+        assert_eq!(profile.ssl.ca(), Some("C:/certs/ca.pem"));
+        assert_eq!(profile.query_timeout_seconds, Some(5));
     }
 
     #[test]

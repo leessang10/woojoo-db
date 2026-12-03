@@ -14,6 +14,14 @@ describe('saved profiles',()=>{
     expect(p?.password).toBe('');expect(p).not.toHaveProperty('token');expect(p?.readOnly).toBe(true);
   });
   it('rejects malformed profiles',()=>{expect(safeProfile({id:'a'})).toBeNull();});
+  it('keeps SSL settings and maps legacy TLS profiles',()=>{
+    const base={id:'s',name:'DB',engine:'postgres',host:'db',port:5432,database:'app',username:'u'};
+    expect(safeProfile({...base,tls:true})).not.toHaveProperty('sslMode');
+    const p=safeProfile({...base,tls:false,sslMode:'verify-ca',sslCa:'C:/ca.pem',sslCert:'',sslKey:7});
+    expect(p).toMatchObject({sslMode:'verify-ca',tls:true,sslCa:'C:/ca.pem'});
+    expect(p).not.toHaveProperty('sslCert');expect(p).not.toHaveProperty('sslKey');
+    expect(safeProfile({...base,tls:true,sslMode:'bogus'})).not.toHaveProperty('sslMode');
+  });
 });
 describe('editable query provenance',()=>{
   const tables=[{schema:'public',name:'users'}];

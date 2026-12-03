@@ -6,7 +6,7 @@ import { Input } from './components/ui/input';
 import { DetailsTable } from './components/DetailsTable';
 import { SortableTable } from './components/SortableTable';
 import { useLanguage } from './i18n';
-import type { Profile } from './model';
+import { sslModeOf, type Profile } from './model';
 import * as api from './api';
 
 export const engineLabel = (engine: Profile['engine']) => engine === 'sqlite' ? 'SQLite' : engine === 'postgres' ? 'PostgreSQL' : engine === 'mariadb' ? 'MariaDB' : 'MySQL';
@@ -73,7 +73,9 @@ export function ConnectionPage({ tabId, profile, session, connected, view, schem
           { label: tr('포트', 'Port'), value: demo ? '' : String(profile.port) },
           { label: tr('데이터베이스', 'Database'), value: profile.database },
           { label: tr('사용자', 'User'), value: profile.username },
-          { label: 'TLS', value: profile.tls ? tr('사용', 'On') : tr('사용 안 함', 'Off') },
+          { label: 'SSL', value: sslModeOf(profile) === 'disable' ? tr('사용 안 함', 'Off') : sslModeOf(profile) },
+          ...(sslModeOf(profile) !== 'disable' && profile.sslCa ? [{ label: tr('CA 인증서', 'CA certificate'), value: <code>{profile.sslCa}</code> }] : []),
+          ...(sslModeOf(profile) !== 'disable' && profile.sslCert ? [{ label: tr('클라이언트 인증서', 'Client certificate'), value: <code>{profile.sslCert}</code> }] : []),
         ]),
         { label: tr('문자셋', 'Charset'), value: server?.charset ?? '' },
         { label: 'Collation', value: server?.collation ?? '' },

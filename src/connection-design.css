@@ -10,6 +10,9 @@
 .connection-profile-grid>.form-row,.connection-profile-grid>.connection-wide,
 .connection-profile-grid>.checkbox-label,.connection-profile-grid>.credential-note,
 .connection-profile-grid>.sqlite-file-actions { grid-column:1/-1; }
+.connection-modal .ssl-files { display:flex; flex-direction:column; gap:10px; }
+.connection-modal .ssl-file-row { display:flex; gap:8px; align-items:center; }
+.connection-modal .ssl-file-row>input { flex:1; min-width:0; }
 .connection-modal .connection-profile-grid label:not(.checkbox-label) { margin:0; gap:6px; font-weight:400; }
 .connection-modal .form-row { gap:14px; }
 .connection-modal .form-row label { min-width:0; }

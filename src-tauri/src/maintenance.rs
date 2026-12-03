@@ -1,6 +1,7 @@
 use crate::{
     db::{self, State},
     sessions,
+    tls::SslMode,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -21,6 +22,8 @@ pub struct MaintenanceProfile {
     username: String,
     password: String,
     tls: bool,
+    #[serde(flatten)]
+    ssl: crate::tls::TlsSettings,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -122,6 +125,11 @@ fn connection_command(
         .stderr(Stdio::piped());
     #[cfg(windows)]
     command.creation_flags(0x08000000);
+    let ssl_mode = if profile.engine == "sqlite" {
+        SslMode::Disable
+    } else {
+        profile.ssl.validate(profile.tls)?
+    };
     match profile.engine.as_str() {
         "postgres" => {
             command
@@ -131,14 +139,15 @@ fn connection_command(
                 .env("PGUSER", &profile.username)
                 .env("PGPASSWORD", &profile.password)
                 .env("PGCONNECT_TIMEOUT", "15")
-                .env(
-                    "PGSSLMODE",
-                    if profile.tls {
-                        "verify-full"
-                    } else {
-                        "disable"
-                    },
-                );
+                .env("PGSSLMODE", ssl_mode.as_str());
+            if ssl_mode.encrypted() {
+                if let Some(ca) = profile.ssl.ca() {
+                    command.env("PGSSLROOTCERT", ca);
+                }
+                if let (Some(cert), Some(key)) = (profile.ssl.cert(), profile.ssl.key()) {
+                    command.env("PGSSLCERT", cert).env("PGSSLKEY", key);
+                }
+            }
         }
         "mysql" | "mariadb" => {
             command
@@ -155,17 +164,31 @@ fn connection_command(
                 .to_string_lossy()
                 .starts_with("mariadb");
             if maria {
-                command.arg(if profile.tls {
-                    "--ssl-verify-server-cert"
-                } else {
-                    "--skip-ssl"
-                });
+                // The MariaDB client has no separate CA-only verification mode.
+                match ssl_mode {
+                    SslMode::Disable => { command.arg("--skip-ssl"); }
+                    SslMode::Prefer => {}
+                    SslMode::Require => { command.arg("--ssl"); }
+                    SslMode::VerifyCa | SslMode::VerifyFull => {
+                        command.arg("--ssl").arg("--ssl-verify-server-cert");
+                    }
+                }
             } else {
-                command.arg(if profile.tls {
-                    "--ssl-mode=VERIFY_IDENTITY"
-                } else {
-                    "--ssl-mode=DISABLED"
+                command.arg(match ssl_mode {
+                    SslMode::Disable => "--ssl-mode=DISABLED",
+                    SslMode::Prefer => "--ssl-mode=PREFERRED",
+                    SslMode::Require => "--ssl-mode=REQUIRED",
+                    SslMode::VerifyCa => "--ssl-mode=VERIFY_CA",
+                    SslMode::VerifyFull => "--ssl-mode=VERIFY_IDENTITY",
                 });
+            }
+            if ssl_mode.encrypted() {
+                if let Some(ca) = profile.ssl.ca() {
+                    command.arg(format!("--ssl-ca={ca}"));
+                }
+                if let (Some(cert), Some(key)) = (profile.ssl.cert(), profile.ssl.key()) {
+                    command.arg(format!("--ssl-cert={cert}")).arg(format!("--ssl-key={key}"));
+                }
             }
         }
         "sqlite" => {
@@ -215,6 +238,7 @@ pub async fn maintenance_backup(
         &profile.database,
         &profile.username,
         profile.tls,
+        &profile.ssl,
     )
     .await?;
     sessions::session(&state, &id).await?;
@@ -327,6 +351,7 @@ pub async fn maintenance_restore(
         &profile.database,
         &profile.username,
         profile.tls,
+        &profile.ssl,
     )
     .await?;
     let session = sessions::session(&state, &id).await?;
