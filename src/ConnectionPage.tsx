@@ -74,6 +74,7 @@ export function ConnectionPage({ tabId, profile, session, connected, view, schem
           { label: tr('데이터베이스', 'Database'), value: profile.database },
           { label: tr('사용자', 'User'), value: profile.username },
           { label: 'SSL', value: sslModeOf(profile) === 'disable' ? tr('사용 안 함', 'Off') : sslModeOf(profile) },
+          { label: tr('SSH 터널', 'SSH tunnel'), value: profile.sshEnabled ? <code>{`${profile.sshUser ?? ''}@${profile.sshHost ?? ''}:${profile.sshPort ?? 22}`}</code> : tr('사용 안 함', 'Off') },
           ...(sslModeOf(profile) !== 'disable' && profile.sslCa ? [{ label: tr('CA 인증서', 'CA certificate'), value: <code>{profile.sslCa}</code> }] : []),
           ...(sslModeOf(profile) !== 'disable' && profile.sslCert ? [{ label: tr('클라이언트 인증서', 'Client certificate'), value: <code>{profile.sslCert}</code> }] : []),
         ]),

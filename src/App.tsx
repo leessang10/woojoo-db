@@ -24,7 +24,7 @@ import { queryOrigin } from './query-origin';
 import { appendQueryHistory, isReadOnlySql, sqlTokens, statementAt, type ScriptResult } from './sql-workbench';
 import { readProfiles, writeProfiles } from './profile-storage';
 import { persistTabs } from './workspace-tabs';
-import { ConnectionDialog } from "./ConnectionDialog";
+import { ConnectionForm } from "./ConnectionForm";
 import { ModalSurface } from "@/components/ModalSurface";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -99,6 +99,10 @@ export default function App() {
   const connected=!emptyWorkspace&&!active.startsWith('saved:');
   const workspace = useWorkspaceTabs(active, initialTab);
   const { tab } = workspace;
+  // The empty start screen only shows new-connection tabs; the demo session's query tab stays hidden.
+  const draftTabs = workspace.connectionTabs.filter(item => item.kind === 'new-connection');
+  const stripTabs = emptyWorkspace ? draftTabs : workspace.connectionTabs;
+  const showEmpty = emptyWorkspace && !draftTabs.length;
   const [advanced,setAdvanced]=useState<Record<string,boolean>>({});
   const [dataDirty,setDataDirty]=useState<Record<string,boolean>>({});
   const dataDirtyRef=useRef(dataDirty);dataDirtyRef.current=dataDirty;
@@ -142,13 +146,12 @@ export default function App() {
     if (kind !== 'error') noticeTimer.current = window.setTimeout(() => setNoticeState(null), 4500);
   }
   const announceError = (text: string) => announce(text, 'error');
-  const [showConnect, setShowConnect] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
-  const connectDialogRef = useRef(showConnect); connectDialogRef.current = showConnect;
+  // Automatic reconnection yields to a connection form the user has opened.
+  const connectFormRef = useRef(false); connectFormRef.current = tab.kind === 'new-connection' || tab.kind === 'connection' && tab.view === 'edit';
   const [creatingLocal,setCreatingLocal]=useState(false);
   const [localError,setLocalError]=useState('');
   const localCreation=useRef(false);
-  const [editProfile,setEditProfile]=useState<Profile|undefined>();
   const [showReview, setShowReview] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -210,7 +213,7 @@ export default function App() {
       return { ...previous, [connection.profile.id]: [...current] };
     });
   }
-  const hasDialog = showSchemas || !!renaming || confirming || showMaintenance || showConnect || showReview || showHelp || showSettings || showCommonSql || !!editing;
+  const hasDialog = showSchemas || !!renaming || confirming || showMaintenance || showReview || showHelp || showSettings || showCommonSql || !!editing;
   useEffect(() => { setShowCommonSql(false); }, [active]);
   useEffect(() => { setContextMenu(null); }, [tab.id, active, busy, result, language, hasDialog]);
   function menuFor(items: MenuItem[] | (() => MenuItem[])) {
@@ -273,7 +276,10 @@ export default function App() {
   const discardOptions = { title: tr('변경 사항 버리기','Discard changes'), confirmLabel: t('버리기'), destructive: true };
   const askDiscard = async () => !Object.keys(draftRef.current).length || await requestConfirm(t("저장하지 않은 변경 사항을 버릴까요?") + ' ' + t('변경 대기', {count: collectEdits(result.rows, draftRef.current).length}), discardOptions);
   useEffect(()=>{try{writeProfiles(connections.filter(c=>c.session!=='demo').map(c=>c.profile));localStorage.setItem('woojoo-active-profile',connection.profile.id);}catch{announceError(tr('저장 공간이 부족해 프로필을 저장하지 못했습니다.','Could not save profiles: storage unavailable.'));}},[connections,active]);
-  useEffect(()=>{const timer=setTimeout(()=>{try{persistTabs(workspace.tabs,Object.fromEntries(connections.map(c=>[c.session,c.profile.id])),tab.id);}catch{announceError(tr('작업 공간을 저장하지 못했습니다.','Could not save workspace.'));}},250);return()=>clearTimeout(timer);},[workspace.tabs,connections,tab.id]);
+  // New-connection tabs are not restored, so a restart reopens the tab that was active before one.
+  const lastSavedTab=useRef(tab.id);if(tab.kind!=='new-connection')lastSavedTab.current=tab.id;
+  // Saved shortly after changes, and immediately when the page unloads so a quick reload keeps the latest tabs.
+  useEffect(()=>{const save=()=>{try{persistTabs(workspace.tabs,Object.fromEntries(connections.map(c=>[c.session,c.profile.id])),tab.kind==='new-connection'?lastSavedTab.current:tab.id);}catch{announceError(tr('작업 공간을 저장하지 못했습니다.','Could not save workspace.'));}};const timer=setTimeout(save,250);window.addEventListener('pagehide',save);return()=>{clearTimeout(timer);window.removeEventListener('pagehide',save);};},[workspace.tabs,connections,tab.id]);
   async function confirmDisconnect(session:string){if(session==='demo'||session.startsWith('saved:'))return true;try{const state=await invoke<{inTransaction:boolean;transactionStateKnown?:boolean}>('execution_state',{id:session});if(state.inTransaction||state.transactionStateKnown===false)return await requestConfirm(tr('진행 중이거나 상태를 확인할 수 없는 트랜잭션이 있습니다. 커밋하지 않은 변경을 롤백하고 연결을 끊을까요?','A transaction is active or its state is unknown. Disconnect and roll back uncommitted changes?'),{title:tr('트랜잭션 롤백','Roll back transaction'),confirmLabel:tr('롤백하고 끊기','Roll back and disconnect'),destructive:true});}catch{/* Disconnected sessions have no usable transaction. */}return true;}
   async function disconnectProfile(c:Connection){
     if(allTabsRef.current.some(tab=>tab.session===c.session&&tab.busy))return;
@@ -291,12 +297,27 @@ export default function App() {
   async function selectConnection(id:string){if(id!==active&&!await leaveData())return;setActive(id);}
   async function openExecution(entry:Pick<ExecutionEntry,'sql'|'profileId'>){const target=connections.find(c=>c.profile.id===entry.profileId);if(!target||!await leaveData())return;workspace.add(null,entry.sql,target.session);setActive(target.session);editorSelection.current="";}
   async function saveProfile(profile:Profile){
-    if(!await leaveData())return;
+    if(!await leaveData())return false;
     const old=connections.find(c=>c.profile.id===profile.id);
-    if(old&&!old.session.startsWith('saved:')){announce(tr('연결 중인 프로필은 먼저 연결을 끊은 후 수정하세요.','Disconnect before editing an active profile.'),'info');return;}
+    if(old&&!old.session.startsWith('saved:')){announce(tr('연결 중인 프로필은 먼저 연결을 끊은 후 수정하세요.','Disconnect before editing an active profile.'),'info');return false;}
     if(!profile.rememberPassword&&old?.profile.rememberPassword)await api.forgetPassword(profile.id);
     const entry={profile:{...profile,password:''},session:'saved:'+profile.id};
-    setConnections(list=>old?list.map(c=>c===old?entry:c):[...list,entry]);setActive(entry.session);setShowConnect(false);setEditProfile(undefined);
+    setConnections(list=>old?list.map(c=>c===old?entry:c):[...list,entry]);setActive(entry.session);
+    return true;
+  }
+  // Tab to return to when an Edit view opened from elsewhere (a reconnect prompt, a menu) is finished.
+  const editReturn=useRef<Record<string,string>>({});
+  /** Opens a connection's Edit view, or a new-connection tab when no profile is given. */
+  async function openConnectionEditor(profile?:Profile){
+    const target=profile&&connections.find(c=>c.profile.id===profile.id);
+    if(target){
+      if(target.session===active&&tab.kind!=='connection')editReturn.current[target.profile.id]=tab.id;else delete editReturn.current[target.profile.id];
+      await openConnection('edit',target.session);return;
+    }
+    if(!await leaveData())return;
+    editorSelection.current='';
+    workspace.openNewConnectionTab(active);
+    setArea('database');
   }
   async function createLocalDatabase(){
     if(!api.desktop||localCreation.current)return;
@@ -319,7 +340,7 @@ export default function App() {
         if(tabs.some(tab=>Object.keys(tab.draft).length||dataDirtyRef.current[tab.id])&&!await requestConfirm(tr('저장하지 않은 데이터 변경을 버리고 다시 연결할까요?','Discard pending data edits and reconnect?'),discardOptions))throw new Error(tr('다시 연결이 취소되었습니다.','Reconnection cancelled.'));
         if(!old.session.startsWith('saved:')){if(!await confirmDisconnect(old.session))throw new Error(tr('다시 연결이 취소되었습니다.','Reconnection cancelled.'));await api.disconnect(old.session);}workspace.remapSession(old.session,session);
       }
-      setConnections(list=>[...list.filter(c=>c.profile.id!==profile.id),{profile:{...profile,password:''},session}]);setActive(session);setShowConnect(false);setEditProfile(undefined);
+      setConnections(list=>[...list.filter(c=>c.profile.id!==profile.id),{profile:{...profile,password:''},session}]);setActive(session);
     }catch(e){await api.disconnect(session).catch(()=>{});throw e;}
   }
   function passwordForgotten(id:string){
@@ -331,8 +352,8 @@ export default function App() {
     try{
       const status=await api.credentialStatus(profile);
       if(status?.available){const session=await api.connect({...profile,password:''});await acceptConnection(profile,session);}
-      else{setEditProfile(profile);setShowConnect(true);}
-    }catch(e){announceError(tr('다시 연결하지 못했습니다. 비밀번호를 확인하세요. ','Could not reconnect. Check your password. ')+String(e));setEditProfile(profile);setShowConnect(true);}
+      else void openConnectionEditor(profile);
+    }catch(e){announceError(tr('다시 연결하지 못했습니다. 비밀번호를 확인하세요. ','Could not reconnect. Check your password. ')+String(e));void openConnectionEditor(profile);}
     finally{setReconnecting(false);}
   }
   useEffect(()=>{
@@ -341,7 +362,7 @@ export default function App() {
     if(!api.desktop||!active.startsWith('saved:')||!connection.profile.rememberPassword||connection.profile.engine==='sqlite')return;
     let cancelled=false;
     const profile=connection.profile, savedSession=active;
-    const current=()=>!cancelled&&activeSessionRef.current===savedSession&&!connectDialogRef.current;
+    const current=()=>!cancelled&&activeSessionRef.current===savedSession&&!connectFormRef.current;
     setReconnecting(true);
     void (async()=>{
       try{
@@ -351,7 +372,7 @@ export default function App() {
         const session=await api.connect({...profile,password:''});
         if(!current()){await api.disconnect(session);return;}
         await acceptConnection(profile,session);
-      }catch(e){if(current()){announceError(tr('자동 연결하지 못했습니다. 비밀번호를 확인하고 다시 연결하세요. ','Automatic connection failed. Check your password and reconnect. ')+String(e));setEditProfile(profile);setShowConnect(true);}}
+      }catch(e){if(current()){announceError(tr('자동 연결하지 못했습니다. 비밀번호를 확인하고 다시 연결하세요. ','Automatic connection failed. Check your password and reconnect. ')+String(e));void openConnectionEditor(profile);}}
       finally{if(!cancelled)setReconnecting(false);}
     })();
     return()=>{cancelled=true;};
@@ -371,12 +392,13 @@ export default function App() {
     if(item.customName) return item.customName;
     if(item.kind==='query'&&item.file) return item.file.name;
     if (item.kind === 'connection') return connection.profile.name;
+    if (item.kind === 'new-connection') return t('새 연결');
     if (item.kind === 'schema') return item.objectSchema;
     if (item.kind === 'history') return tr('쿼리 기록', 'Query history');
     return item.kind === 'table' ? item.selected?.name ?? t('탐색기') : t('쿼리 번호', {number:item.number});
   }
   function tabMenu(item: WorkspaceTab): MenuItem[] {
-    const tabs = workspace.connectionTabs;
+    const tabs = stripTabs;
     const index = tabs.findIndex(candidate => candidate.id === item.id);
     const group = (label: string, targets: WorkspaceTab[]): MenuItem => ({
       label, action: () => closeTabs(targets),
@@ -395,7 +417,7 @@ export default function App() {
   }
   async function activateTab(id: string) { if(id!==tab.id&&!await leaveData())return; editorSelection.current = ''; setEditing(null); setShowReview(false); workspace.activate(id);  return true; }
   async function navigateTabs(event: React.KeyboardEvent<HTMLButtonElement>, id: string) {
-    const items = workspace.connectionTabs, index = items.findIndex(item => item.id === id);
+    const items = stripTabs, index = items.findIndex(item => item.id === id);
     let next: number;
     if (event.key === 'ArrowRight') next = (index + 1) % items.length;
     else if (event.key === 'ArrowLeft') next = (index + items.length - 1) % items.length;
@@ -553,7 +575,7 @@ export default function App() {
         if (event.key === 'Escape') setShowSettings(false);
         return;
       }
-      if (showConnect || showReview || showHelp || editing) {
+      if (showReview || showHelp || editing) {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') event.preventDefault();
         if (event.key === 'Escape' && !busyRef.current) {
           setEditing(null); setShowReview(false); setShowHelp(false);
@@ -589,7 +611,7 @@ export default function App() {
     const leave = (event: BeforeUnloadEvent) => { if (allTabsRef.current.some(isDirty)||Object.values(dataDirty).some(Boolean)) event.preventDefault(); };
     window.addEventListener('keydown', key); window.addEventListener('beforeunload', leave);
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('beforeunload', leave); };
-  }, [confirming, renaming, showConnect, showReview, showHelp, showSettings, editing,dataDirty]);
+  }, [confirming, renaming, showReview, showHelp, showSettings, editing,dataDirty]);
   // Unsaved SQL text is restored from the workspace on restart; pending row edits and open transactions are not.
   const liveSessions = connections.filter(c => c.session !== 'demo' && !c.session.startsWith('saved:'));
   const closeGuard = workspace.tabs.some(item => Object.keys(item.draft).length > 0) || Object.values(dataDirty).some(Boolean) || liveSessions.length > 0;
@@ -631,7 +653,7 @@ export default function App() {
     if (gridRef.current) gridRef.current.scrollTop = scroll;
   }, [tab.id, scroll]);
   const executeQuery = async (text: string) => {
-    if(!connected){setEditProfile(emptyWorkspace?undefined:connection.profile);setShowConnect(true);return;}
+    if(!connected){void openConnectionEditor(emptyWorkspace?undefined:connection.profile);return;}
     const runSchema = executionSchema();
     if (pending.current.has(tab.id) || !await askDiscard() || !text || !await leaveData() || !await confirmProduction(text, runSchema) || !await confirmSchemaSwitch(runSchema)) return;
     let objectScript=false;
@@ -774,7 +796,7 @@ export default function App() {
   // One flat row: structure sections sit beside the other views instead of in a second tab row.
   // Every object tab opens with its details, then what it contains.
   const views: [TabView, string, string?][] = tab.kind === 'connection'
-    ? [['details', tr('상세','Details')], ['schemas', tr('스키마','Schemas')]]
+    ? [['details', tr('상세','Details')], ['schemas', tr('스키마','Schemas')], ...(connection.session === 'demo' ? [] : [['edit', tr('수정','Edit')] as [TabView, string]])]
     : tab.kind === 'schema'
     ? [['objects', tr('상세','Details'), 'details'], ['objects', tr('테이블','Tables'), 'tables'], ['objects', tr('뷰','Views'), 'views'], ['objects', tr('루틴','Routines'), 'routines'], ['objects', tr('트리거','Triggers'), 'triggers'], ['erd', 'ERD']]
     : [['structure', tr('상세','Details'), 'details'], ['data', tr('데이터','Data')], ['structure', tr('컬럼','Columns'), 'columns'], ['structure', tr('인덱스','Indexes'), 'indexes'], ['structure', tr('제약조건','Constraints'), 'constraints'], ['relations', tr('관계','Relations')], ['ddl', 'DDL']];
@@ -788,6 +810,22 @@ export default function App() {
   const widthStyle = (name: string) => gridWidths[name] ? {width: gridWidths[name], minWidth: gridWidths[name], maxWidth: gridWidths[name]} : undefined;
   const dataToolsControl = <Button variant={advanced[tab.id]?"default":"outline"} size="sm" aria-pressed={!!advanced[tab.id]} title={tr("페이징·필터·행 편집·가져오기/내보내기","Paging, filters, row editing, import/export")} onClick={async()=>{if((dataDirty[tab.id]||edits.length)&&!await requestConfirm(tr('저장하지 않은 데이터 변경을 버릴까요?','Discard pending data edits?'),discardOptions))return;setDraft({});setAdvanced(previous=>({...previous,[tab.id]:!previous[tab.id]}));}}><Pencil size={14}/>{tr('편집 모드','Edit mode')}</Button>;
   const resultSearchControl = <label className="result-filter"><Filter size={14}/><Input aria-label={t("결과 필터")} placeholder={result.truncated ? tr(`결과 검색 (불러온 ${result.rows.length}행)`,`Search loaded ${result.rows.length} rows`) : t("결과 검색")} value={filter} onChange={e => {setFilter(e.target.value);setScroll(0);}}/></label>;
+  // A new-connection tab closes once its profile is saved or connected; an Edit view returns to Details.
+  const connectionForm = (item: WorkspaceTab, base?: Profile) => {
+    const finish = (session = item.session) => {
+      if (!base) { workspace.close(item.id); return; }
+      workspace.patch(item.id, { view: 'details', connectionDraft: undefined });
+      const back = editReturn.current[base.id]; delete editReturn.current[base.id];
+      if (back) workspace.select(session, back);
+    };
+    return <ConnectionForm key={item.id} editing={!!base} initialProfile={item.connectionDraft ?? base}
+      onDraftChange={draft => workspace.patch(item.id, { connectionDraft: draft })}
+      onCancel={() => base ? finish() : void closeTab(item)}
+      onSave={async profile => { if (await saveProfile(profile)) finish('saved:' + profile.id); }}
+      saveDisabled={!!base && connections.some(c => c.profile.id === base.id && c.session !== 'demo' && !c.session.startsWith('saved:'))}
+      onPasswordForgotten={passwordForgotten}
+      onConnected={async (profile, session) => { await acceptConnection(profile, session); setArea('database'); finish(session); }}/>;
+  };
   const viewBar = <div className="object-view-bar" role="group" aria-label={tr('보기','View')}>{views.map(([view, label, section]) => <Button key={view + (section ?? '')} variant="ghost" size="bare" className="view-option" aria-pressed={currentView === view && (!section || currentSection === section)} onClick={() => { if (section) workspace.patch(tab.id, { section }); if (view === 'structure' && tab.selected) void openDetails(tab.selected); else setView(tab.id, view); }}>{label}</Button>)}{!tableDataView && <div className="view-bar-slot" ref={setViewSlot}/>}{tableDataView && <><span className="tabs-spacer"/>{!advanced[tab.id] && resultSearchControl}{selected&&source==='table'&&dataToolsControl}</>}</div>;
   // The schema picker offers what the sidebar filter shows, plus the tab's current choice.
   const pickerSchemas = [...new Set([...allSchemas.filter(name => !chosenSchemas || chosenSchemas.includes(name)), ...(executionSchema() ? [executionSchema()!] : [])])].sort();
@@ -798,8 +836,8 @@ export default function App() {
       {WORK_AREAS.map(({ id, icon: Icon, label, title }) => <Button key={id} variant="ghost" size="bare" className={`rail-button ${sidebarOpen && area === id ? 'selected' : ''}`} aria-pressed={sidebarOpen && area === id} aria-label={tr(...label)} title={tr(...title)} onClick={() => showArea(id)}><Icon size={21}/></Button>)}
       <div className="rail-bottom"><Button variant="ghost" size="bare" className="rail-button" title={themeLabel} aria-label={themeLabel} onClick={toggleTheme}>{theme === 'dark' ? <Sun size={21}/> : <Moon size={21}/>}</Button><Button variant="ghost" size="bare" className="rail-button" title={t("설정") + " · Ctrl/Cmd+,"} aria-label={t("설정")} onClick={() => setShowSettings(true)}><Settings2 size={21}/></Button><Button variant="ghost" size="bare" className="rail-button" title={t("도움말")} aria-label={t("도움말")} onClick={() => setShowHelp(true)}><CircleHelp size={21}/></Button></div>
     </aside>
-    {sidebarOpen && area === 'database' && <aside className="sidebar" id="database-sidebar" onContextMenu={event => { if (event.target instanceof HTMLInputElement) return; menuFor([{label:t("연결 추가"),action:()=>setShowConnect(true)},{label:t("목록 새로고침"),action:refreshTables,disabled:tablesLoading}]).onContextMenu(event); }}>
-      <SidebarTitle icon={Database} title="Database" action={<Button variant="ghost" size="bare" className="icon-button sidebar-add" aria-label={t('새 연결')} title={t('연결 추가')} onClick={()=>setShowConnect(true)}><Plus size={15}/></Button>}/>
+    {sidebarOpen && area === 'database' && <aside className="sidebar" id="database-sidebar" onContextMenu={event => { if (event.target instanceof HTMLInputElement) return; menuFor([{label:t("연결 추가"),action:()=>void openConnectionEditor()},{label:t("목록 새로고침"),action:refreshTables,disabled:tablesLoading}]).onContextMenu(event); }}>
+      <SidebarTitle icon={Database} title="Database" action={<Button variant="ghost" size="bare" className="icon-button sidebar-add" aria-label={t('새 연결')} title={t('연결 추가')} onClick={()=>void openConnectionEditor()}><Plus size={15}/></Button>}/>
       {area === 'database' && <>
 
       {!emptyWorkspace&&<>
@@ -820,21 +858,21 @@ export default function App() {
       <header className="topbar">
         <div className="breadcrumb"><Button variant="ghost" size="bare" className="icon-button sidebar-toggle" aria-label={t(sidebarOpen ? '사이드바 접기' : '사이드바 펼치기')} title={t(sidebarOpen ? '사이드바 접기' : '사이드바 펼치기') + ' · Ctrl/Cmd+B'} aria-expanded={sidebarOpen} aria-controls="database-sidebar" onClick={toggleSidebar}>{sidebarOpen ? <PanelLeftClose size={18}/> : <PanelLeftOpen size={18}/>}</Button>
           <nav className="breadcrumb-path" aria-label={tr('현재 위치','Location')}>
-            <div className="breadcrumb-connection">{selectableConnections.length>0&&<ConnectionSwitcher connections={selectableConnections} active={active} onSelect={id=>void openConnection('details',id)} onAdd={()=>setShowConnect(true)}>{currentConnection ? (()=>{const c=currentConnection;return <Button variant="ghost" size="bare" key={c.session} {...menuFor([
+            <div className="breadcrumb-connection">{selectableConnections.length>0&&<ConnectionSwitcher connections={selectableConnections} active={active} onSelect={id=>void openConnection('details',id)} onAdd={()=>void openConnectionEditor()}>{currentConnection ? (()=>{const c=currentConnection;return <Button variant="ghost" size="bare" key={c.session} {...menuFor([
         {label:t('연결 선택'), action:()=>selectConnection(c.session)},
         {label:tr('연결 상세','Connection details'), action:()=>void openConnection('details'), disabled:emptyWorkspace},
         {label:tr('스키마 목록','Schemas'), action:()=>void openConnection('schemas'), disabled:emptyWorkspace||!connected},
         {label:t('호스트 복사'), action:()=>void copyText(c.profile.host)},
-        {label:tr('프로필 수정 / 다시 연결','Edit profile / reconnect'),action:()=>{setEditProfile(c.profile);setShowConnect(true);},disabled:c.session==='demo'},
+        {label:tr('프로필 수정 / 다시 연결','Edit profile / reconnect'),action:()=>void openConnectionEditor(c.profile),disabled:c.session==='demo'},
         {label:tr('백업 / 복원','Backup / restore'),action:()=>{setActive(c.session);setShowMaintenance(true);},disabled:c.session==='demo'||c.session.startsWith('saved:')},
         {label:tr('연결 끊기','Disconnect'),action:()=>void disconnectProfile(c),disabled:c.session==='demo'||c.session.startsWith('saved:')},
         {label:tr('프로필 삭제','Delete profile'),action:()=>void deleteProfile(c),disabled:c.session==='demo'},
-        {label:t('연결 추가'), action:()=>setShowConnect(true), divider:true},
+        {label:t('연결 추가'), action:()=>void openConnectionEditor(), divider:true},
       ])} className={`connection ${active === c.session ? 'active' : ''}`} aria-label={tr('연결 전환','Switch connection')}>
         <span className={`db-icon ${c.profile.engine !== 'postgres' ? 'mysql' : ''}`}><Database size={18}/></span>
         <span className="connection-name"><span className="connection-title" title={c.profile.name}>{c.profile.name}</span>{(c.profile.group||c.profile.environment||c.profile.readOnly)&&<small>{[c.profile.group,c.profile.environment,c.profile.readOnly?'RO':null].filter(Boolean).join(' · ')}</small>}<small>{c.profile.engine === 'sqlite' ? 'SQLite' : c.profile.engine === 'postgres' ? 'PostgreSQL' : c.profile.engine === 'mariadb' ? 'MariaDB' : 'MySQL'} {c.profile.engine!=='sqlite'&&<span>· {c.session === 'demo' ? 'Demo' : c.profile.host}</span>}</small></span>{c.profile.environment==='production'||c.profile.environment==='staging'?<span className="env-tag" data-environment={c.profile.environment}>{c.profile.environment==='production'?'PROD':'STG'}</span>:null}<span className={`live-dot ${c.session.startsWith('saved:')?'offline':''}`} title={c.session.startsWith('saved:')?tr('연결 안 됨','Not connected'):tr('연결됨','Connected')}/>
       <ChevronDown size={14}/></Button>;})() : <Button variant="ghost" size="bare" className="connection connection-placeholder" aria-label={tr('연결 전환','Switch connection')}><Database size={18}/><span>{t('연결 선택')}</span><ChevronDown size={14}/></Button>}</ConnectionSwitcher>}</div>
-            {selectableConnections.length === 0 && <Button variant="ghost" size="sm" aria-label={t('새 연결')} onClick={()=>setShowConnect(true)}><Plus size={14}/>{t('연결 추가')}</Button>}
+            {selectableConnections.length === 0 && <Button variant="ghost" size="sm" aria-label={t('새 연결')} onClick={()=>void openConnectionEditor()}><Plus size={14}/>{t('연결 추가')}</Button>}
             {!emptyWorkspace && <>
               <ChevronRight size={13}/>
               <WorkspacePicker key={`schemas-${active}-${tab.id}`} label={tr('스키마 목록','Schemas')} value={crumbSchema ?? ''}
@@ -858,25 +896,25 @@ export default function App() {
         <div className="topbar-right">{!emptyWorkspace&&production&&<span className="env-banner" data-environment="production" role="note"><AlertTriangle size={13}/>PRODUCTION</span>}{!emptyWorkspace&&connection.profile.environment==='staging'&&<span className="env-banner" data-environment="staging">STAGING</span>}{!emptyWorkspace&&connection.profile.readOnly&&<span className="env-banner" data-environment="readonly">{tr('읽기 전용','Read-only')}</span>}<Button variant="ghost" size="bare" className="icon-button history-toggle-button" aria-label={tr('쿼리 기록','Query history')} title={tr('쿼리 기록 패널','Query history panel') + ' · Ctrl/Cmd+Alt+B'} aria-pressed={historyOpen} aria-controls="history-sidebar" onClick={() => setHistoryOpen(open => !open)}><ScrollText size={17}/></Button></div>
       </header>
       <>
-      {emptyWorkspace?<div className="workspace-empty"><Database size={28}/><h1>{tr("첫 데이터베이스를 연결하세요","Connect your first database")}</h1>{!api.desktop&&<p className="connection-availability">{tr("실제 DB 연결은 데스크톱 앱에서 사용할 수 있습니다.","Use the desktop app to connect to a database.")}</p>}<div className="empty-connection-actions">{!connections.some(c=>c.session!=='demo')&&<Button size="sm" disabled={creatingLocal||!api.desktop} title={!api.desktop?tr('데스크톱 앱에서 사용할 수 있습니다.','Available in the desktop app.'):undefined} onClick={()=>void createLocalDatabase()}>{creatingLocal?<Loader2 size={14} className="spin"/>:<Database size={14}/>} {tr('로컬 SQLite 만들기','Create local SQLite')}</Button>}<Button variant="outline" size="sm" disabled={creatingLocal} onClick={()=>{setEditProfile(undefined);setShowConnect(true);}}><Plus size={14}/>{t("새 연결")}</Button></div>{localError&&<p className="local-connection-error" role="alert">{localError}</p>}</div>:<>
+      {showEmpty?<div className="workspace-empty"><Database size={28}/><h1>{tr("첫 데이터베이스를 연결하세요","Connect your first database")}</h1>{!api.desktop&&<p className="connection-availability">{tr("실제 DB 연결은 데스크톱 앱에서 사용할 수 있습니다.","Use the desktop app to connect to a database.")}</p>}<div className="empty-connection-actions">{!connections.some(c=>c.session!=='demo')&&<Button size="sm" disabled={creatingLocal||!api.desktop} title={!api.desktop?tr('데스크톱 앱에서 사용할 수 있습니다.','Available in the desktop app.'):undefined} onClick={()=>void createLocalDatabase()}>{creatingLocal?<Loader2 size={14} className="spin"/>:<Database size={14}/>} {tr('로컬 SQLite 만들기','Create local SQLite')}</Button>}<Button variant="outline" size="sm" disabled={creatingLocal} onClick={()=>void openConnectionEditor()}><Plus size={14}/>{t("새 연결")}</Button></div>{localError&&<p className="local-connection-error" role="alert">{localError}</p>}</div>:<>
       <div className="tabs" {...menuFor([{label:t("새 쿼리"),action:()=>addQuery()}])}><div className="tab-list" onWheel={event => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY; }} role="tablist" aria-label={t('쿼리 탭')}>
-        {workspace.connectionTabs.map(item => <div key={item.id} className={`tab-item ${tab.id === item.id ? 'active' : ''} ${tabDrop?.id===item.id?(tabDrop.after?'drop-after':'drop-before'):''}`} data-workspace-tab={item.id}>
+        {stripTabs.map(item => <div key={item.id} className={`tab-item ${tab.id === item.id ? 'active' : ''} ${tabDrop?.id===item.id?(tabDrop.after?'drop-after':'drop-before'):''}`} data-workspace-tab={item.id}>
           <Button variant="ghost" size="bare" role="tab" id={`tab-${item.id}`} onPointerDown={event=>{if(event.button===0){suppressTabClick.current=false;tabDrag.current={id:item.id,x:event.clientX,y:event.clientY,moving:false};}}}
           onPointerMove={dragTab} onPointerUp={event=>finishTabDrag(event)} onPointerCancel={event=>finishTabDrag(event,true)}
           onDoubleClick={()=>setRenaming({id:item.id,name:tabName(item)})}
           aria-controls="query-panel" aria-selected={tab.id === item.id} tabIndex={tab.id === item.id ? 0 : -1} onContextMenu={menuFor(tabMenu(item)).onContextMenu} onKeyDown={event => {
             if(event.key==='F2'){event.preventDefault();setRenaming({id:item.id,name:tabName(item)});}
-            else if(event.altKey&&(event.key==='ArrowLeft'||event.key==='ArrowRight')){event.preventDefault();const index=workspace.connectionTabs.findIndex(tab=>tab.id===item.id);const next=workspace.connectionTabs[index+(event.key==='ArrowRight'?1:-1)];if(next)workspace.reorder(item.id,next.id,event.key==='ArrowRight');}
+            else if(event.altKey&&(event.key==='ArrowLeft'||event.key==='ArrowRight')){event.preventDefault();const index=stripTabs.findIndex(tab=>tab.id===item.id);const next=stripTabs[index+(event.key==='ArrowRight'?1:-1)];if(next)workspace.reorder(item.id,next.id,event.key==='ArrowRight');}
             else if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10') menuFor(tabMenu(item)).onKeyDown(event);
             else navigateTabs(event,item.id);
-          }} className="tab" title={tabName(item)} onClick={() => {if(suppressTabClick.current){suppressTabClick.current=false;return;}void activateTab(item.id);}}>{item.busy ? <Loader2 size={14} className="spin"/> : item.kind === 'connection' ? <Server size={14}/> : item.kind === 'schema' && item.view === 'erd' ? <GitBranch size={14}/> : item.kind === 'schema' ? <Layers3 size={14}/> : item.kind === 'history' ? <ScrollText size={14}/> : item.kind === 'table' || item.kind === 'details' ? <Table2 size={14}/> : <FileCode2 size={14}/>}<span>{tabName(item)}</span>{isDirty(item) && <i className="tab-dirty" aria-hidden="true"/>}</Button>
+          }} className="tab" title={tabName(item)} onClick={() => {if(suppressTabClick.current){suppressTabClick.current=false;return;}void activateTab(item.id);}}>{item.busy ? <Loader2 size={14} className="spin"/> : item.kind === 'connection' ? <Server size={14}/> : item.kind === 'new-connection' ? <Plus size={14}/> : item.kind === 'schema' && item.view === 'erd' ? <GitBranch size={14}/> : item.kind === 'schema' ? <Layers3 size={14}/> : item.kind === 'history' ? <ScrollText size={14}/> : item.kind === 'table' || item.kind === 'details' ? <Table2 size={14}/> : <FileCode2 size={14}/>}<span>{tabName(item)}</span>{isDirty(item) && <i className="tab-dirty" aria-hidden="true"/>}</Button>
           <Button variant="ghost" size="bare" className="tab-close" aria-label={t('탭 닫기 이름', {name:tabName(item)})} title={t('탭 닫기')} disabled={item.busy} onClick={() => closeTab(item)}><X size={13}/></Button>
         </div>)}
       </div><Button variant="ghost" size="bare" className="tab-add" title={t('새 쿼리') + ' · Ctrl/Cmd+T'} aria-label={t('새 쿼리')} onClick={() => addQuery()}><Plus size={17}/></Button></div>
       {showCommonSql && <CommonSqlDialog key={active} engine={connection.profile.engine} onClose={() => setShowCommonSql(false)} onSelect={sql => { setShowCommonSql(false); void addQuery(sql); }}/>}
-      {tab.kind === 'history' && workspace.connectionTabs.some(item => item.id === tab.id) ? <HistoryPanel variant="page" key={tab.id} profileId={connection.profile.id} connectionName={connection.profile.name} profileIds={connections.map(c => c.profile.id)} onOpen={entry => void openExecution(entry)}/> : tab.kind === 'connection' && workspace.connectionTabs.some(item => item.id === tab.id) ? <>{viewBar}<ConnectionPage key={tab.id} tabId={tab.id} profile={connection.profile} session={active} connected={connected} view={currentView === 'schemas' ? 'schemas' : 'details'}
+      {tab.kind === 'new-connection' && stripTabs.some(item => item.id === tab.id) ? connectionForm(tab) : tab.kind === 'history' && workspace.connectionTabs.some(item => item.id === tab.id) ? <HistoryPanel variant="page" key={tab.id} profileId={connection.profile.id} connectionName={connection.profile.name} profileIds={connections.map(c => c.profile.id)} onOpen={entry => void openExecution(entry)}/> : tab.kind === 'connection' && workspace.connectionTabs.some(item => item.id === tab.id) ? currentView === 'edit' ? <>{viewBar}{connectionForm(tab, connection.profile)}</> : <>{viewBar}<ConnectionPage key={tab.id} tabId={tab.id} profile={connection.profile} session={active} connected={connected} view={currentView === 'schemas' ? 'schemas' : 'details'}
         schemas={allSchemas.map(name => ({ name, tables: tableList.filter(table => table.schema === name).length, hidden: !!chosenSchemas && !chosenSchemas.includes(name) }))} loading={tablesLoading || schemaLoading} error={tablesError || schemaError} revision={catalogVersion} actionSlot={viewSlot} reconnecting={reconnecting}
-        onOpenSchema={schema => void openSchema(schema)} onEdit={() => { setEditProfile(connection.profile); setShowConnect(true); }} onReconnect={() => void reconnectProfile(connection.profile)} onDisconnect={() => void disconnectProfile(connection)} onRefresh={() => { setCatalogVersion(value => value + 1); void refreshTables(); }}/></> : !connected?<div className="workspace-empty"><Database size={28}/><h2>{connection.profile.name}</h2><Button disabled={reconnecting} onClick={()=>void reconnectProfile(connection.profile)}>{reconnecting?tr('연결 중…','Connecting…'):tr('다시 연결','Reconnect')}</Button></div>:!workspace.connectionTabs.length?<div className="workspace-empty"><FileCode2 size={28}/><h2>{tr('열린 탭이 없습니다','No open tabs')}</h2><Button size="sm" onClick={()=>void addQuery()}><Plus size={14}/>{t('새 쿼리')}</Button></div>:tab.kind === 'schema' && tab.view === 'erd' ?<>{viewBar}<Suspense fallback={<div className="object-empty">{t('ERD 생성 중…')}</div>}><ErdPage key={tab.id+catalogVersion} session={active} schema={tab.objectSchema} theme={theme} initial={tab.erd} readOnly={connection.profile.readOnly}
+        onOpenSchema={schema => void openSchema(schema)} onEdit={() => setView(tab.id, 'edit')} onReconnect={() => void reconnectProfile(connection.profile)} onDisconnect={() => void disconnectProfile(connection)} onRefresh={() => { setCatalogVersion(value => value + 1); void refreshTables(); }}/></> : !connected?<div className="workspace-empty"><Database size={28}/><h2>{connection.profile.name}</h2><Button disabled={reconnecting} onClick={()=>void reconnectProfile(connection.profile)}>{reconnecting?tr('연결 중…','Connecting…'):tr('다시 연결','Reconnect')}</Button></div>:!workspace.connectionTabs.length?<div className="workspace-empty"><FileCode2 size={28}/><h2>{tr('열린 탭이 없습니다','No open tabs')}</h2><Button size="sm" onClick={()=>void addQuery()}><Plus size={14}/>{t('새 쿼리')}</Button></div>:tab.kind === 'schema' && tab.view === 'erd' ?<>{viewBar}<Suspense fallback={<div className="object-empty">{t('ERD 생성 중…')}</div>}><ErdPage key={tab.id+catalogVersion} session={active} schema={tab.objectSchema} theme={theme} initial={tab.erd} readOnly={connection.profile.readOnly}
         onBusyChange={value=>workspace.patch(tab.id,{busy:value})}
         canApply={()=>!allTabsRef.current.some(item=>item.session===active&&item.id!==tab.id&&(item.busy||Object.keys(item.draft).length||dataDirtyRef.current[item.id]))}
         onApplied={()=>{for(const item of allTabsRef.current.filter(item=>item.session===active&&item.id!==tab.id)){if(item.kind==='table')workspace.patch(item.id,{loaded:false,details:[]});if(item.kind==='schema')workspace.patch(item.id,{erd:null});}setCatalogVersion(v=>v+1);refreshTables();}}
@@ -951,7 +989,6 @@ export default function App() {
     {showMaintenance&&<MaintenanceDialog session={active} engine={connection.profile.engine} profile={connection.profile} onClose={()=>setShowMaintenance(false)} onRestored={()=>{setCatalogVersion(v=>v+1);refreshTables();}}/>}
     {contextMenu && <ContextMenu menu={contextMenu} onClose={() => setContextMenu(null)}/> }
     {notice && <div role={notice.kind === 'error' ? 'alert' : 'status'} className="toast" data-kind={notice.kind}>{notice.kind === 'error' ? <CircleAlert size={16}/> : notice.kind === 'info' ? <Info size={16}/> : <Check size={16}/>}<span>{notice.text}</span>{notice.kind === 'error' && <Button variant="ghost" size="bare" className="toast-close" aria-label={t('닫기')} title={t('닫기')} onClick={() => setNoticeState(null)}><X size={14}/></Button>}</div>}
-    {showConnect && <ConnectionDialog initialProfile={editProfile} onClose={() => {setShowConnect(false);setEditProfile(undefined);}} onSave={saveProfile} saveDisabled={!!editProfile&&connections.some(c=>c.profile.id===editProfile.id&&!c.session.startsWith('saved:'))} onPasswordForgotten={passwordForgotten} onConnected={async(profile,session)=>{await acceptConnection(profile,session);setArea('database');}}/>}
     {editing && <ModalSurface title={t("셀 편집")} onClose={() => setEditing(null)} locked={false}><div className="modal cell-modal" role="dialog" aria-modal="true" aria-label={t("셀 편집")}><div className="modal-heading"><h2> {t("셀 편집")} </h2><Button variant="ghost" size="bare" onClick={() => setEditing(null)} aria-label={t("닫기")}><X size={20}/></Button></div><p className="modal-description">{selected?.name} / <strong>{editing.col}</strong> {t("· 행")} {editing.index + 1}</p><Textarea aria-label={t("셀 값")} autoFocus value={editing.value} disabled={editing.isNull} onChange={e => setEditing({...editing,value:e.target.value})} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); setDraft(d => ({...d,[`${editing.index}:${editing.col}`]:editing.isNull ? null : editing.value})); setEditing(null); } }}/><p className="field-hint">{tr('Ctrl/Cmd+Enter: 대기열에 추가 · Esc: 취소','Ctrl/Cmd+Enter: stage · Esc: cancel')}</p><label className="checkbox-label"><Input type="checkbox" checked={editing.isNull} onChange={e => setEditing({...editing,isNull:e.target.checked})}/> {t("NULL로 설정")} </label><div className="modal-actions"><Button variant="outline" size="sm" className="secondary-button" onClick={() => setEditing(null)}> {t("취소")} </Button><Button variant="default" size="sm" className="primary-button" onClick={() => {setDraft(d => ({...d,[`${editing.index}:${editing.col}`]:editing.isNull ? null : editing.value}));setEditing(null);}}> {t("변경 대기열에 추가")} </Button></div></div></ModalSurface>}
     {showReview && <ModalSurface title={t("변경 사항 검토")} onClose={() => setShowReview(false)} locked={busy}><div className="modal review-modal" role="dialog" aria-modal="true" aria-label={t("변경 사항 검토")}><div className="modal-heading"><h2> {t("변경 사항 검토")} </h2><Button variant="ghost" size="bare" disabled={busy} onClick={() => setShowReview(false)} aria-label={t("닫기")}><X size={20}/></Button></div><p className="modal-description">{t('검토 설명', {table: `${selected?.schema}.${selected?.name}`, count: edits.length})} {active === 'demo' ? t("데모 데이터에만 반영됩니다.") : t("모든 변경을 하나의 트랜잭션으로 적용합니다.")}</p>{production&&<p className="production-warning" role="note"><AlertTriangle size={14}/>{tr(`운영(PRODUCTION) 연결 "${connection.profile.name}"에 적용합니다.`,`These changes go to the PRODUCTION connection "${connection.profile.name}".`)}</p>}<div className="review-list">{edits.map((edit,i) => <div className="review-row" key={i}><small>{result.columns.filter(c => c.primary).map(c => `${c.name} = ${edit.original[c.name]}`).join(', ')}</small>{Object.entries(edit.changes).map(([col,val]) => <div key={col}><strong>{col}</strong><del>{edit.original[col] ?? 'NULL'}</del><ArrowRight size={14}/><ins>{val ?? 'NULL'}</ins></div>)}</div>)}</div>{error && <p className="dialog-error">{error}</p>}<div className="modal-actions"><Button variant="outline" size="sm" disabled={busy} className="secondary-button" onClick={() => setShowReview(false)}> {t("돌아가기")} </Button><Button variant="default" size="sm" disabled={busy} className="primary-button" onClick={() => void applyChanges()}>{busy ? t("적용 중...") : t('행 적용', {count: edits.length})}</Button></div></div></ModalSurface>}
     {showSettings && <SettingsDialog theme={themePreference} onThemeChange={chooseTheme} sidebarOpen={sidebarOpen} onSidebarChange={setSidebarOpen} onClose={() => setShowSettings(false)}/> }

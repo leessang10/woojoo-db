@@ -26,6 +26,7 @@ base64 = "0.22"
 
 libsqlite3-sys = "0.30"
 zeroize = "1"
+russh = { version = "0.65", default-features = false, features = ["ring", "rsa", "flate2"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }

@@ -113,7 +113,13 @@ fn sqlite_argument(path: &Path) -> Result<String, String> {
 fn connection_command(
     executable: &Path,
     profile: &MaintenanceProfile,
+    tunnel: Option<u16>,
 ) -> Result<tokio::process::Command, String> {
+    // Through an SSH tunnel the tool connects to the tunnel's local end.
+    let (host, port) = match tunnel {
+        Some(port) => ("127.0.0.1".to_string(), port),
+        None => (profile.host.clone(), profile.port),
+    };
     if profile.database.is_empty() || profile.database.contains('\0') {
         return Err("Database is required".into());
     }
@@ -133,8 +139,8 @@ fn connection_command(
     match profile.engine.as_str() {
         "postgres" => {
             command
-                .env("PGHOST", &profile.host)
-                .env("PGPORT", profile.port.to_string())
+                .env("PGHOST", &host)
+                .env("PGPORT", port.to_string())
                 .env("PGDATABASE", &profile.database)
                 .env("PGUSER", &profile.username)
                 .env("PGPASSWORD", &profile.password)
@@ -153,8 +159,8 @@ fn connection_command(
             command
                 .arg("--no-defaults")
                 .arg("--protocol=TCP")
-                .arg(format!("--host={}", profile.host))
-                .arg(format!("--port={}", profile.port))
+                .arg(format!("--host={host}"))
+                .arg(format!("--port={port}"))
                 .arg(format!("--user={}", profile.username))
                 .arg("--connect-timeout=15")
                 .env("MYSQL_PWD", &profile.password);
@@ -279,6 +285,7 @@ pub async fn maintenance_backup(
                 .as_ref()
                 .ok_or("Backup tool was not found on PATH")?,
             &profile,
+            db::tunnel_port(&state, &id).await,
         )?;
         match profile.engine.as_str() {
             "postgres" => {
@@ -358,6 +365,7 @@ pub async fn maintenance_restore(
     if session.read_only {
         return Err("Restore is disabled for read-only connections".into());
     }
+    let tunnel = db::tunnel_port(&state, &id).await;
     let execution = serde_json::to_value(sessions::execution_state(state, id).await?)
         .map_err(|e| e.to_string())?;
     if execution["running"] == true || execution["inTransaction"] == true {
@@ -383,7 +391,7 @@ pub async fn maintenance_restore(
     let executable = tools(&profile.engine)?
         .1
         .ok_or("Restore tool was not found on PATH")?;
-    let mut command = connection_command(&executable, &profile)?;
+    let mut command = connection_command(&executable, &profile, tunnel)?;
     match profile.engine.as_str() {
         "postgres" => {
             command.args([

@@ -38,6 +38,7 @@ pub struct State {
     pools: Mutex<HashMap<String, Pool>>,
     identities: Mutex<HashMap<String, (String, String, u16, String, String, crate::tls::TlsSettings)>>,
     pub(crate) sessions: Mutex<HashMap<String, std::sync::Arc<crate::sessions::Session>>>,
+    tunnels: Mutex<HashMap<String, crate::tunnel::Tunnel>>,
 }
 #[derive(Deserialize)]
 pub struct Profile {
@@ -54,6 +55,8 @@ pub struct Profile {
     tls: bool,
     #[serde(flatten)]
     ssl: crate::tls::TlsSettings,
+    #[serde(flatten)]
+    ssh: crate::tunnel::SshSettings,
     #[serde(default, rename = "readOnly")]
     read_only: bool,
     #[serde(default, rename = "rememberPassword")]
@@ -196,12 +199,19 @@ async fn connect(state: &State, mut profile: Profile) -> DbResult<String> {
         }
         credentials.revision(&profile.id)
     } else { 0 };
-    let result = tokio::time::timeout(Duration::from_secs(12), async {
-        match profile.engine.as_str() {
+    let ssh = profile.engine != "sqlite" && profile.ssh.ssh_enabled;
+    if ssh && ssl_mode == crate::tls::SslMode::VerifyFull {
+        return Err("SSH 터널로는 서버 인증서의 호스트 이름을 확인할 수 없습니다. SSL 모드를 verify-ca로 바꾸세요.".into());
+    }
+    let (result, tunnel) = tokio::time::timeout(Duration::from_secs(if ssh { 20 } else { 12 }), async {
+        let tunnel = if ssh { Some(profile.ssh.open(&profile.host, profile.port).await?) } else { None };
+        // Through a tunnel the database is reached at the local end of the forward.
+        let (host, port) = match &tunnel { Some(t) => ("127.0.0.1".to_string(), t.port), None => (profile.host.clone(), profile.port) };
+        let pool: DbResult<Pool> = match profile.engine.as_str() {
             "postgres" => {
                 let options = PgConnectOptions::new()
-                    .host(&profile.host)
-                    .port(profile.port)
+                    .host(&host)
+                    .port(port)
                     .database(if profile.database.trim().is_empty() { "postgres" } else { &profile.database })
                     .username(&profile.username)
                     .password(&profile.password)
@@ -232,8 +242,8 @@ async fn connect(state: &State, mut profile: Profile) -> DbResult<String> {
             }
             "mysql" | "mariadb" => {
                 let options = MySqlConnectOptions::new()
-                    .host(&profile.host)
-                    .port(profile.port)
+                    .host(&host)
+                    .port(port)
                     .username(&profile.username)
                     .password(&profile.password)
                     .ssl_mode(match ssl_mode {
@@ -274,10 +284,11 @@ async fn connect(state: &State, mut profile: Profile) -> DbResult<String> {
                 .map(Pool::Sqlite)
                 .map_err(error),
             _ => Err("지원하지 않는 데이터베이스입니다.".into()),
-        }
+        };
+        pool.map(|pool| (pool, tunnel))
     })
     .await
-    .map_err(|_| "연결 제한 시간(12초)을 초과했습니다.".to_string())??;
+    .map_err(|_| format!("연결 제한 시간({}초)을 초과했습니다.", if ssh { 20 } else { 12 }))??;
     let id = uuid::Uuid::new_v4().to_string();
     let session = crate::sessions::Session::new(&result, profile.read_only).await?;
     if profile.engine != "sqlite" {
@@ -307,6 +318,9 @@ async fn connect(state: &State, mut profile: Profile) -> DbResult<String> {
     );
     state.journal_contexts.lock().await.insert(id.clone(), crate::journal::Context {profile_id:profile.id.clone(),connection_name:profile.name.clone(),engine:profile.engine.clone(),database:profile.database.clone()});
     state.pools.lock().await.insert(id.clone(), result);
+    if let Some(tunnel) = tunnel {
+        state.tunnels.lock().await.insert(id.clone(), tunnel);
+    }
     Ok(id)
 }
 #[tauri::command]
@@ -323,7 +337,15 @@ pub async fn disconnect_db(state: tauri::State<'_, State>, id: String) -> DbResu
         Some(Pool::Sqlite(p)) => p.close().await,
         None => (),
     };
+    let tunnel = state.tunnels.lock().await.remove(&id);
+    if let Some(tunnel) = tunnel {
+        tunnel.close().await;
+    }
     Ok(())
+}
+/// Local port of the connection's SSH tunnel, so native tools reach the same database.
+pub(crate) async fn tunnel_port(state: &State, id: &str) -> Option<u16> {
+    state.tunnels.lock().await.get(id).map(|t| t.port)
 }
 #[tauri::command]
 pub async fn list_schemas(state: tauri::State<'_, State>, id: String) -> DbResult<Vec<String>> {
@@ -972,6 +994,7 @@ mod integration_tests {
                     password: "woojoo-local-test".into(),
                     tls: false,
                     ssl: Default::default(),
+                    ssh: Default::default(),
                     read_only: false,
                     remember_password: false,
                     query_timeout_seconds: None,
@@ -1124,6 +1147,7 @@ mod sqlite_tests {
             password: "".into(),
             tls: false,
             ssl: Default::default(),
+            ssh: Default::default(),
             read_only,
             remember_password: false,
             query_timeout_seconds: None,

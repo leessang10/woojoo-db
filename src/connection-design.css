@@ -1,3 +1,7 @@
+.connection-tab-page { position:relative; flex:1; min-height:0; overflow:auto; display:flex; justify-content:center; align-items:flex-start; padding:24px; background:var(--background); }
+.connection-tab-page>.connection-modal { max-height:none; overflow:visible; box-shadow:none; }
+/* Keep Test / Save / Connect reachable while the form scrolls. */
+.connection-tab-page>.connection-modal>.modal-actions { position:sticky; bottom:-24px; z-index:1; }
 .connection-modal { width:570px; max-width:calc(100vw - 40px); border-radius:10px; }
 .connection-modal .modal-heading { margin:0 0 20px; }
 .connection-modal .modal-heading h2 { margin:0; font-size:18px; }
@@ -9,8 +13,8 @@
 .connection-profile-grid>* { min-width:0; }
 .connection-profile-grid>.form-row,.connection-profile-grid>.connection-wide,
 .connection-profile-grid>.checkbox-label,.connection-profile-grid>.credential-note,
-.connection-profile-grid>.sqlite-file-actions { grid-column:1/-1; }
-.connection-modal .ssl-files { display:flex; flex-direction:column; gap:10px; }
+.connection-profile-grid>.sqlite-file-actions,.connection-profile-grid>.ssh-fields { grid-column:1/-1; }
+.connection-modal .ssl-files,.connection-modal .ssh-fields { display:flex; flex-direction:column; gap:10px; }
 .connection-modal .ssl-file-row { display:flex; gap:8px; align-items:center; }
 .connection-modal .ssl-file-row>input { flex:1; min-width:0; }
 .connection-modal .connection-profile-grid label:not(.checkbox-label) { margin:0; gap:6px; font-weight:400; }

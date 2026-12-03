@@ -12,7 +12,9 @@ export type SslMode = 'disable' | 'prefer' | 'require' | 'verify-ca' | 'verify-f
 export const SSL_MODES: SslMode[] = ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'];
 /** Profiles saved before SSL modes only carry `tls`. */
 export const sslModeOf = (p: Pick<Profile, 'tls' | 'sslMode'>): SslMode => p.sslMode ?? (p.tls ? 'verify-full' : 'disable');
-export type Profile = { id: string; name: string; engine: Engine; host: string; port: number; database: string; username: string; password: string; tls: boolean; sslMode?: SslMode; sslCa?: string; sslCert?: string; sslKey?: string; group?: string; environment?: 'development' | 'staging' | 'production'; readOnly?: boolean; rememberPassword?: boolean; queryTimeoutSeconds?: number };
+/** Drops every secret before a profile leaves the connection form. */
+export const withoutSecrets = (p: Profile): Profile => ({ ...p, password: '', sshPassword: undefined, sshPassphrase: undefined });
+export type Profile = { id: string; name: string; engine: Engine; host: string; port: number; database: string; username: string; password: string; tls: boolean; sslMode?: SslMode; sslCa?: string; sslCert?: string; sslKey?: string; sshEnabled?: boolean; sshHost?: string; sshPort?: number; sshUser?: string; sshAuth?: 'password' | 'key'; sshKeyPath?: string; sshHostKey?: string; /** Never saved. */ sshPassword?: string; /** Never saved. */ sshPassphrase?: string; group?: string; environment?: 'development' | 'staging' | 'production'; readOnly?: boolean; rememberPassword?: boolean; queryTimeoutSeconds?: number };
 export type Edit = { original: Row; changes: Row };
 export function collectEdits(rows: Row[], draft: Record<string, string | null>): Edit[] {
   return rows.flatMap((original, index) => {

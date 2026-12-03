@@ -12,7 +12,10 @@ export function safeProfile(value: unknown): Profile | null {
     host: String(p.host), database: String(p.database), username: String(p.username),
     port: Number(p.port), tls: p.tls === true, password: '',
     ...(SSL_MODES.includes(p.sslMode as SslMode) ? { sslMode: p.sslMode as SslMode, tls: p.sslMode !== 'disable' } : {}),
-    ...Object.fromEntries((['sslCa','sslCert','sslKey'] as const).filter(k => typeof p[k] === 'string' && p[k]).map(k => [k, p[k]])),
+    ...Object.fromEntries((['sslCa','sslCert','sslKey','sshHost','sshUser','sshKeyPath','sshHostKey'] as const).filter(k => typeof p[k] === 'string' && p[k]).map(k => [k, p[k]])),
+    ...(p.sshEnabled === true && p.engine !== 'sqlite' ? { sshEnabled: true } : {}),
+    ...(Number.isInteger(p.sshPort) && Number(p.sshPort) > 0 && Number(p.sshPort) < 65536 ? { sshPort: Number(p.sshPort) } : {}),
+    ...(p.sshAuth === 'password' || p.sshAuth === 'key' ? { sshAuth: p.sshAuth } : {}),
     group: typeof p.group === 'string' ? p.group : '',
     environment: ['development','staging','production'].includes(String(p.environment))
       ? p.environment as Profile['environment'] : 'development',

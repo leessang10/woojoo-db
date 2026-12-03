@@ -14,6 +14,13 @@ describe('saved profiles',()=>{
     expect(p?.password).toBe('');expect(p).not.toHaveProperty('token');expect(p?.readOnly).toBe(true);
   });
   it('rejects malformed profiles',()=>{expect(safeProfile({id:'a'})).toBeNull();});
+  it('keeps SSH tunnel settings but never its secrets',()=>{
+    const p=safeProfile({id:'t',name:'DB',engine:'mysql',host:'10.0.0.5',port:3306,database:'app',username:'u',sshEnabled:true,sshHost:'bastion',sshPort:2222,sshUser:'me',sshAuth:'key',sshKeyPath:'C:/id_ed25519',sshHostKey:'SHA256:abc',sshPassword:'ssh-secret',sshPassphrase:'key-secret'});
+    expect(p).toMatchObject({sshEnabled:true,sshHost:'bastion',sshPort:2222,sshUser:'me',sshAuth:'key',sshKeyPath:'C:/id_ed25519',sshHostKey:'SHA256:abc'});
+    expect(JSON.stringify(p)).not.toMatch(/ssh-secret|key-secret/);
+    expect(safeProfile({...p,sshPort:70000,sshAuth:'agent'})).not.toHaveProperty('sshPort');
+    expect(safeProfile({...p,engine:'sqlite'})).not.toHaveProperty('sshEnabled');
+  });
   it('keeps SSL settings and maps legacy TLS profiles',()=>{
     const base={id:'s',name:'DB',engine:'postgres',host:'db',port:5432,database:'app',username:'u'};
     expect(safeProfile({...base,tls:true})).not.toHaveProperty('sslMode');

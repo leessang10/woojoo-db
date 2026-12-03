@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type SetStateAction } from 'react';
-import { collectEdits, type ColumnDetail, type Result, type Table } from './model';
+import { collectEdits, type ColumnDetail, type Profile, type Result, type Table } from './model';
 import type { ErdDocument } from './erd-model';
 
-export type TabView = 'data' | 'structure' | 'ddl' | 'relations' | 'objects' | 'erd' | 'details' | 'schemas';
+export type TabView = 'data' | 'structure' | 'ddl' | 'relations' | 'objects' | 'erd' | 'details' | 'schemas' | 'edit';
 export type WorkspaceTab = {
   id: string;
   session: string;
   number: number;
   customName?: string;
   /** 'details' and 'erd' are legacy kinds, migrated into table and schema tabs on restore. */
-  kind: 'connection' | 'table' | 'query' | 'schema' | 'history' | 'details' | 'erd';
+  /** 'new-connection' holds an unsaved connection form; it is never restored. */
+  kind: 'connection' | 'new-connection' | 'table' | 'query' | 'schema' | 'history' | 'details' | 'erd';
   /** Which face of a connection tab (details, schemas), table tab (data, structure, ddl, relations) or schema tab (objects, erd) is shown. */
   view?: TabView;
   /** Which structure section (columns, indexes, …) or schema list (tables, views, …) is shown. */
@@ -38,6 +39,8 @@ export type WorkspaceTab = {
   /** Search on a table tab's structure view; the data view keeps its own result filter. */
   objectFilter?: string;
   file?: { path: string | null; name: string; savedSql: string };
+  /** Unsaved connection form of a new-connection tab or a connection tab's Edit view; kept in memory only. */
+  connectionDraft?: Profile;
 };
 
 export function createTab(session: string, number: number, table: Table | null = null, sql = ''): WorkspaceTab {
@@ -66,7 +69,7 @@ export function restoreTabs(initial: WorkspaceTab): WorkspaceTab[] {
       const selected = item.selected as {schema?:unknown;name?:unknown}|null;
       const table = selected && typeof selected.schema === 'string' && typeof selected.name === 'string' ? {schema:selected.schema,name:selected.name}:null;
       const tab = createTab(item.profileId === 'demo' ? 'demo' : `saved:${item.profileId}`, Number(item.number)||0, table, item.editorSql);
-      const views:TabView[]=['data','structure','ddl','relations','objects','erd','details','schemas'];
+      const views:TabView[]=['data','structure','ddl','relations','objects','erd','details','schemas','edit'];
       const legacy = item.kind === 'details' ? {kind:'table' as const,view:'structure' as TabView,migrated:true} : item.kind === 'erd' ? {kind:'schema' as const,view:'erd' as TabView,migrated:true} : {kind:item.kind as WorkspaceTab['kind'],view:views.includes(item.view as TabView)?item.view as TabView:undefined,migrated:false};
       return [{...tab, id:typeof item.id==='string'?item.id:tab.id, kind:legacy.kind, view:legacy.view, migrated:legacy.migrated, objectSchema:typeof item.objectSchema==='string'?item.objectSchema:table?.schema??'',
         customName:typeof item.customName==='string'?item.customName:undefined,
@@ -82,7 +85,7 @@ export function restoreTabs(initial: WorkspaceTab): WorkspaceTab[] {
   } catch { return [initial]; }
 }
 export function persistTabs(tabs: WorkspaceTab[], profiles: Record<string,string>, activeTab?:string) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({activeTab,profileIds:Object.values(profiles),tabs:tabs.filter(tab=>profiles[tab.session]).map(tab=>({
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({activeTab,profileIds:Object.values(profiles),tabs:tabs.filter(tab=>profiles[tab.session]&&tab.kind!=='new-connection').map(tab=>({
     id:tab.id,profileId:profiles[tab.session],number:tab.number,kind:tab.kind,view:tab.view,selected:tab.selected,objectSchema:tab.objectSchema,
     customName:tab.customName,querySchema:tab.querySchema,editorSql:tab.editorSql,initialSql:tab.initialSql,filePath:tab.file?.path,fileName:tab.file?.name,
   }))}));
@@ -121,6 +124,8 @@ export function useWorkspaceTabs(session: string, initial: WorkspaceTab) {
       : item))];
   }
   function activate(id: string) { setSelectedIds(previous => ({ ...previous, [session]: id })); }
+  /** Selects a tab in another session, e.g. one that was just remapped by reconnecting. */
+  function select(targetSession: string, id: string) { setSelectedIds(previous => ({ ...previous, [targetSession]: id })); }
   function markQuery(id: string) {
     const item = tabs.find(candidate => candidate.id === id);
     if (!item || item.kind === 'query') return;
@@ -142,6 +147,13 @@ export function useWorkspaceTabs(session: string, initial: WorkspaceTab) {
     const existing = tabs.find(item => item.session === targetSession && item.kind === 'connection');
     const target = existing ?? { ...createTab(targetSession, 0), kind: 'connection' as const, loaded: true };
     setTabs(previous => existing ? previous.map(item => item.id === existing.id ? { ...item, view } : item) : [...previous, { ...target, view }]);
+    setSelectedIds(previous => ({ ...previous, [targetSession]: target.id }));
+  }
+  /** Opens the connection form for a new profile in a session's tab strip, reusing an open one. */
+  function openNewConnectionTab(targetSession: string) {
+    const existing = tabs.find(item => item.session === targetSession && item.kind === 'new-connection');
+    const target = existing ?? { ...createTab(targetSession, 0), kind: 'new-connection' as const, loaded: true };
+    if (!existing) setTabs(previous => [...previous, target]);
     setSelectedIds(previous => ({ ...previous, [targetSession]: target.id }));
   }
   function close(id: string) {
@@ -174,5 +186,5 @@ export function useWorkspaceTabs(session: string, initial: WorkspaceTab) {
     setSelectedIds(previous=>({...previous,[to]:previous[from]}));
   }
   function removeSession(id:string) { setTabs(previous=>previous.filter(item=>item.session!==id)); }
-  return { tabs, tab, connectionTabs, field, patch, add, openConnectionTab, activate, close, closeMany, reorder, markQuery, remapSession, removeSession };
+  return { tabs, tab, connectionTabs, field, patch, add, openConnectionTab, openNewConnectionTab, activate, select, close, closeMany, reorder, markQuery, remapSession, removeSession };
 }

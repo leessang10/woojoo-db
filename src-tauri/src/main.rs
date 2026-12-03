@@ -15,6 +15,7 @@ mod plan;
 mod sessions;
 mod structure;
 mod tls;
+mod tunnel;
 mod erd_changes;
 
 /// Set by the UI while closing would lose pending edits or open transactions.

@@ -45,17 +45,19 @@ test('English covers workspace, dialogs, errors and persists without changing SQ
   await expect(page.getByRole('button', { name: '실행', exact: true })).toBeVisible();
 });
 
-test('connection dialog keeps keyboard focus inside until closed', async ({ page }) => {
+test('new connection opens as a tab that keeps its draft across tab switches', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('새 연결').click();
-  const modal = page.locator('.connection-modal');
-  await modal.locator('button:enabled').last().focus();
-  await page.keyboard.press('Tab');
-  await expect(modal.getByRole('button', { name: '닫기', exact: true })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(modal.locator('button:enabled').last()).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.getByLabel('새 연결')).toBeFocused();
+  const form = page.locator('.connection-modal');
+  await form.getByLabel('연결 이름', { exact: true }).fill('Draft profile');
+  const draft = page.getByRole('tab', { name: '새 연결' });
+  await expect(draft).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab').first().click();
+  await expect(form).toHaveCount(0);
+  await draft.click();
+  await expect(form.getByLabel('연결 이름', { exact: true })).toHaveValue('Draft profile');
+  await form.getByRole('button', { name: '취소', exact: true }).click();
+  await expect(draft).toHaveCount(0);
 });
 
 test('result search matches staged cell values', async ({ page }) => {
