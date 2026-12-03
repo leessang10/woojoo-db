@@ -39,7 +39,7 @@ test('query shortcut does not run from a new-connection tab', async ({ page }) =
   await page.getByLabel('새 연결').click();
   await page.getByLabel('호스트').press('Control+Enter');
   await expect(page.getByText('쿼리 결과 · 편집 가능')).not.toBeVisible();
-  await page.locator('.connection-modal').getByRole('button', { name: '취소', exact: true }).click();
-  await expect(page.locator('.connection-modal')).not.toBeVisible();
+  await page.locator('.connection-editor').getByRole('button', { name: '취소', exact: true }).click();
+  await expect(page.locator('.connection-editor')).not.toBeVisible();
   await expect(page.locator('.run-button')).toBeEnabled();
 });

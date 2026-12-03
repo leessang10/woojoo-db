@@ -43,5 +43,5 @@ test('SQLite still requires a file path',async({page})=>{
  await page.goto('/');await page.getByLabel('새 연결',{exact:true}).click();await page.getByRole('button',{name:'SQLite',exact:true}).click();
  await page.getByRole('button',{name:'연결하기',exact:true}).click();
  await expect(page.getByRole('alert')).toContainText('입력하세요');
- await expect(page.locator('.connection-modal')).toBeVisible();
+ await expect(page.locator('.connection-editor')).toBeVisible();
 });

@@ -90,11 +90,19 @@ pub async fn schema_info(
             json!({"info":{"name":"main","owner":null,"charset":"UTF-8","collation":null,"comment":"","version":version},"tables":tables}),
         );
     }
-    let info=objects(&p,
+    let my_info = "SELECT CAST(JSON_OBJECT('name',SCHEMA_NAME,'owner',NULL,'charset',DEFAULT_CHARACTER_SET_NAME,'collation',DEFAULT_COLLATION_NAME,'comment','','version',VERSION()) AS CHAR)
+        FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?";
+    let info = match objects(&p,
         "SELECT jsonb_build_object('name',n.nspname,'owner',pg_get_userbyid(n.nspowner),'charset',pg_encoding_to_char(d.encoding),'collation',d.datcollate,'comment',coalesce(obj_description(n.oid,'pg_namespace'),''),'version',version())
         FROM pg_namespace n CROSS JOIN pg_database d WHERE n.nspname=$1 AND d.datname=current_database()",
-        "SELECT CAST(JSON_OBJECT('name',SCHEMA_NAME,'owner',NULL,'charset',DEFAULT_CHARACTER_SET_NAME,'collation',DEFAULT_COLLATION_NAME,'comment','','version',VERSION()) AS CHAR)
-        FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?", &[&schema]).await?;
+        my_info, &[&schema]).await {
+        // Some managed servers revoke SELECT on pg_database; the server encoding still comes from a setting.
+        Err(e) if matches!(p, Pool::Pg(_)) => objects(&p,
+            "SELECT jsonb_build_object('name',n.nspname,'owner',pg_get_userbyid(n.nspowner),'charset',current_setting('server_encoding'),'collation',NULL,'comment',coalesce(obj_description(n.oid,'pg_namespace'),''),'version',version())
+            FROM pg_namespace n WHERE n.nspname=$1",
+            my_info, &[&schema]).await.map_err(|_| e)?,
+        result => result?,
+    };
     let tables=objects(&p,
         "SELECT jsonb_build_object('schema',n.nspname,'name',c.relname,'owner',pg_get_userbyid(c.relowner),'engine',am.amname,
         'charset',NULL,'collation',NULL,'estimatedRows',CASE WHEN c.reltuples<0 THEN NULL ELSE c.reltuples::bigint END,

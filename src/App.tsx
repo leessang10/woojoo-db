@@ -29,7 +29,7 @@ import { ModalSurface } from "@/components/ModalSurface";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import CodeMirror, { type EditorState } from '@uiw/react-codemirror';
 import { sql as sqlLanguage, PostgreSQL, MySQL, SQLite } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -811,14 +811,14 @@ export default function App() {
   const dataToolsControl = <Button variant={advanced[tab.id]?"default":"outline"} size="sm" aria-pressed={!!advanced[tab.id]} title={tr("페이징·필터·행 편집·가져오기/내보내기","Paging, filters, row editing, import/export")} onClick={async()=>{if((dataDirty[tab.id]||edits.length)&&!await requestConfirm(tr('저장하지 않은 데이터 변경을 버릴까요?','Discard pending data edits?'),discardOptions))return;setDraft({});setAdvanced(previous=>({...previous,[tab.id]:!previous[tab.id]}));}}><Pencil size={14}/>{tr('편집 모드','Edit mode')}</Button>;
   const resultSearchControl = <label className="result-filter"><Filter size={14}/><Input aria-label={t("결과 필터")} placeholder={result.truncated ? tr(`결과 검색 (불러온 ${result.rows.length}행)`,`Search loaded ${result.rows.length} rows`) : t("결과 검색")} value={filter} onChange={e => {setFilter(e.target.value);setScroll(0);}}/></label>;
   // A new-connection tab closes once its profile is saved or connected; an Edit view returns to Details.
-  const connectionForm = (item: WorkspaceTab, base?: Profile) => {
+  const connectionForm = (item: WorkspaceTab, base?: Profile, viewOptions?: ReactNode) => {
     const finish = (session = item.session) => {
       if (!base) { workspace.close(item.id); return; }
       workspace.patch(item.id, { view: 'details', connectionDraft: undefined });
       const back = editReturn.current[base.id]; delete editReturn.current[base.id];
       if (back) workspace.select(session, back);
     };
-    return <ConnectionForm key={item.id} editing={!!base} initialProfile={item.connectionDraft ?? base}
+    return <ConnectionForm key={item.id} editing={!!base} views={viewOptions} initialProfile={item.connectionDraft ?? base}
       onDraftChange={draft => workspace.patch(item.id, { connectionDraft: draft })}
       onCancel={() => base ? finish() : void closeTab(item)}
       onSave={async profile => { if (await saveProfile(profile)) finish('saved:' + profile.id); }}
@@ -826,7 +826,8 @@ export default function App() {
       onPasswordForgotten={passwordForgotten}
       onConnected={async (profile, session) => { await acceptConnection(profile, session); setArea('database'); finish(session); }}/>;
   };
-  const viewBar = <div className="object-view-bar" role="group" aria-label={tr('보기','View')}>{views.map(([view, label, section]) => <Button key={view + (section ?? '')} variant="ghost" size="bare" className="view-option" aria-pressed={currentView === view && (!section || currentSection === section)} onClick={() => { if (section) workspace.patch(tab.id, { section }); if (view === 'structure' && tab.selected) void openDetails(tab.selected); else setView(tab.id, view); }}>{label}</Button>)}{!tableDataView && <div className="view-bar-slot" ref={setViewSlot}/>}{tableDataView && <><span className="tabs-spacer"/>{!advanced[tab.id] && resultSearchControl}{selected&&source==='table'&&dataToolsControl}</>}</div>;
+  const viewButtons = views.map(([view, label, section]) => <Button key={view + (section ?? '')} variant="ghost" size="bare" className="view-option" aria-pressed={currentView === view && (!section || currentSection === section)} onClick={() => { if (section) workspace.patch(tab.id, { section }); if (view === 'structure' && tab.selected) void openDetails(tab.selected); else setView(tab.id, view); }}>{label}</Button>);
+  const viewBar = <div className="object-view-bar" role="group" aria-label={tr('보기','View')}>{viewButtons}{!tableDataView && <div className="view-bar-slot" ref={setViewSlot}/>}{tableDataView && <><span className="tabs-spacer"/>{!advanced[tab.id] && resultSearchControl}{selected&&source==='table'&&dataToolsControl}</>}</div>;
   // The schema picker offers what the sidebar filter shows, plus the tab's current choice.
   const pickerSchemas = [...new Set([...allSchemas.filter(name => !chosenSchemas || chosenSchemas.includes(name)), ...(executionSchema() ? [executionSchema()!] : [])])].sort();
   const selectableConnections = connections.filter(c=>fixtureMode||c.session!=='demo').sort((a,b)=>(a.profile.group??'').localeCompare(b.profile.group??'')||a.profile.name.localeCompare(b.profile.name));
@@ -912,7 +913,7 @@ export default function App() {
         </div>)}
       </div><Button variant="ghost" size="bare" className="tab-add" title={t('새 쿼리') + ' · Ctrl/Cmd+T'} aria-label={t('새 쿼리')} onClick={() => addQuery()}><Plus size={17}/></Button></div>
       {showCommonSql && <CommonSqlDialog key={active} engine={connection.profile.engine} onClose={() => setShowCommonSql(false)} onSelect={sql => { setShowCommonSql(false); void addQuery(sql); }}/>}
-      {tab.kind === 'new-connection' && stripTabs.some(item => item.id === tab.id) ? connectionForm(tab) : tab.kind === 'history' && workspace.connectionTabs.some(item => item.id === tab.id) ? <HistoryPanel variant="page" key={tab.id} profileId={connection.profile.id} connectionName={connection.profile.name} profileIds={connections.map(c => c.profile.id)} onOpen={entry => void openExecution(entry)}/> : tab.kind === 'connection' && workspace.connectionTabs.some(item => item.id === tab.id) ? currentView === 'edit' ? <>{viewBar}{connectionForm(tab, connection.profile)}</> : <>{viewBar}<ConnectionPage key={tab.id} tabId={tab.id} profile={connection.profile} session={active} connected={connected} view={currentView === 'schemas' ? 'schemas' : 'details'}
+      {tab.kind === 'new-connection' && stripTabs.some(item => item.id === tab.id) ? connectionForm(tab) : tab.kind === 'history' && workspace.connectionTabs.some(item => item.id === tab.id) ? <HistoryPanel variant="page" key={tab.id} profileId={connection.profile.id} connectionName={connection.profile.name} profileIds={connections.map(c => c.profile.id)} onOpen={entry => void openExecution(entry)}/> : tab.kind === 'connection' && workspace.connectionTabs.some(item => item.id === tab.id) ? currentView === 'edit' ? connectionForm(tab, connection.profile, viewButtons) : <>{viewBar}<ConnectionPage key={tab.id} tabId={tab.id} profile={connection.profile} session={active} connected={connected} view={currentView === 'schemas' ? 'schemas' : 'details'}
         schemas={allSchemas.map(name => ({ name, tables: tableList.filter(table => table.schema === name).length, hidden: !!chosenSchemas && !chosenSchemas.includes(name) }))} loading={tablesLoading || schemaLoading} error={tablesError || schemaError} revision={catalogVersion} actionSlot={viewSlot} reconnecting={reconnecting}
         onOpenSchema={schema => void openSchema(schema)} onEdit={() => setView(tab.id, 'edit')} onReconnect={() => void reconnectProfile(connection.profile)} onDisconnect={() => void disconnectProfile(connection)} onRefresh={() => { setCatalogVersion(value => value + 1); void refreshTables(); }}/></> : !connected?<div className="workspace-empty"><Database size={28}/><h2>{connection.profile.name}</h2><Button disabled={reconnecting} onClick={()=>void reconnectProfile(connection.profile)}>{reconnecting?tr('연결 중…','Connecting…'):tr('다시 연결','Reconnect')}</Button></div>:!workspace.connectionTabs.length?<div className="workspace-empty"><FileCode2 size={28}/><h2>{tr('열린 탭이 없습니다','No open tabs')}</h2><Button size="sm" onClick={()=>void addQuery()}><Plus size={14}/>{t('새 쿼리')}</Button></div>:tab.kind === 'schema' && tab.view === 'erd' ?<>{viewBar}<Suspense fallback={<div className="object-empty">{t('ERD 생성 중…')}</div>}><ErdPage key={tab.id+catalogVersion} session={active} schema={tab.objectSchema} theme={theme} initial={tab.erd} readOnly={connection.profile.readOnly}
         onBusyChange={value=>workspace.patch(tab.id,{busy:value})}

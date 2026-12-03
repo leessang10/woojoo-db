@@ -4,7 +4,7 @@ for(const language of ['ko','en']) for(const theme of ['light','dark']) test('co
  await page.addInitScript(({language,theme})=>{localStorage.setItem('woojoo-language',language);localStorage.setItem('woojoo-theme',theme);},{language,theme});
  const ko=language==='ko';await page.goto('/');
  await page.getByLabel(ko?'새 연결':'New connection',{exact:true}).click();
- const dialog=page.locator('.connection-modal');
+ const dialog=page.locator('.connection-editor');
  await expect(page.getByRole('tab',{name:ko?'새 연결':'New connection'})).toHaveAttribute('aria-selected','true');
  await expect(dialog.getByLabel(ko?'연결 이름':'Connection name',{exact:true})).toBeFocused();
  await page.screenshot({path:info.outputPath('db.png')});

@@ -34,7 +34,7 @@ try {
   await page.getByRole('button', { name: 'New connection', exact: true }).click();
   await expect(page.getByLabel('Host', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.connection-modal')).toHaveCount(0);
+  await expect(page.locator('.connection-editor')).toHaveCount(0);
   await page.locator('.cm-content').fill('SELECT * FROM users LIMIT 2;');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.locator('.data-grid tbody tr')).toHaveCount(2);

@@ -48,7 +48,7 @@ test('English covers workspace, dialogs, errors and persists without changing SQ
 test('new connection opens as a tab that keeps its draft across tab switches', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('새 연결').click();
-  const form = page.locator('.connection-modal');
+  const form = page.locator('.connection-editor');
   await form.getByLabel('연결 이름', { exact: true }).fill('Draft profile');
   const draft = page.getByRole('tab', { name: '새 연결' });
   await expect(draft).toHaveAttribute('aria-selected', 'true');

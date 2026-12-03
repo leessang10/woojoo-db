@@ -1,35 +1,28 @@
-.connection-tab-page { position:relative; flex:1; min-height:0; overflow:auto; display:flex; justify-content:center; align-items:flex-start; padding:24px; background:var(--background); }
-.connection-tab-page>.connection-modal { max-height:none; overflow:visible; box-shadow:none; }
-/* Keep Test / Save / Connect reachable while the form scrolls. */
-.connection-tab-page>.connection-modal>.modal-actions { position:sticky; bottom:-24px; z-index:1; }
-.connection-modal { width:570px; max-width:calc(100vw - 40px); border-radius:10px; }
-.connection-modal .modal-heading { margin:0 0 20px; }
-.connection-modal .modal-heading h2 { margin:0; font-size:18px; }
-.connection-scroll { padding:24px; }
-.connection-modal .modal-description { margin:0 0 14px; }
-.connection-modal .engine-options { margin:14px 0 18px; }
-.connection-modal .engine-options button { min-height:34px; padding:6px; }
-.connection-profile-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-.connection-profile-grid>* { min-width:0; }
-.connection-profile-grid>.form-row,.connection-profile-grid>.connection-wide,
-.connection-profile-grid>.checkbox-label,.connection-profile-grid>.credential-note,
-.connection-profile-grid>.sqlite-file-actions,.connection-profile-grid>.ssh-fields { grid-column:1/-1; }
-.connection-modal .ssl-files,.connection-modal .ssh-fields { display:flex; flex-direction:column; gap:10px; }
-.connection-modal .ssl-file-row { display:flex; gap:8px; align-items:center; }
-.connection-modal .ssl-file-row>input { flex:1; min-width:0; }
-.connection-modal .connection-profile-grid label:not(.checkbox-label) { margin:0; gap:6px; font-weight:400; }
-.connection-modal .form-row { gap:14px; }
-.connection-modal .form-row label { min-width:0; }
-
-.connection-modal .connection-profile-grid .credential-note { margin:0; font-size:11px; }
-.connection-modal .connection-profile-grid .checkbox-label { margin:0; min-height:0; }
-.connection-modal .field-hint { font-size:11px; color:var(--muted-foreground); word-break:keep-all; }
-.connection-modal>.modal-actions { padding:18px 24px; gap:8px; background:var(--background); }
-.connection-action-spacer { flex:1; }
-@media(max-width:600px) {
- .connection-profile-grid { grid-template-columns:minmax(0,1fr); }
- .connection-modal .form-row { flex-wrap:wrap; }
- .connection-modal .form-row>label { flex-basis:160px; }
- .connection-modal>.modal-actions { flex-wrap:wrap; }
- .connection-action-spacer { display:none; }
+/* Connection settings: a property table in the tab, laid out like a table's Details view. */
+.connection-editor { display:flex; flex-direction:column; flex:1; min-height:0; }
+.connection-editor .view-title { padding:0 12px; font-size:12px; font-weight:600; }
+.connection-actions { display:flex; align-items:center; gap:6px; }
+.connection-form { flex:1; min-height:0; }
+/* position:relative keeps the hidden native <select>s inside the scroller instead of stretching the page. */
+.connection-form .object-table-scroll { position:relative; padding:0; }
+.connection-form fieldset { min-width:0; margin:0; padding:0; border:0; }
+.connection-table td { white-space:normal; vertical-align:middle; }
+.connection-table th { vertical-align:middle; }
+.connection-table .connection-section th { padding:18px 10px 6px; font-size:12px; font-weight:600; color:var(--foreground); background:var(--background); border-right:0; }
+.connection-table tr:first-child.connection-section th { padding-top:12px; }
+.connection-value { display:flex; align-items:center; gap:8px; max-width:560px; min-height:30px; }
+.connection-value>[data-slot=input],.connection-value>button[data-slot=select-trigger] { flex:1; min-width:0; height:30px; }
+.connection-value>.connection-port { flex:0 0 120px; }
+.connection-value>button[data-slot=button] { flex-shrink:0; }
+.connection-value .checkbox-label { display:inline-flex; align-items:center; gap:8px; margin:0; font-weight:400; }
+.connection-value code { font:12px Consolas,'Cascadia Mono',ui-monospace,monospace; overflow-wrap:anywhere; }
+.connection-form .field-hint { display:block; max-width:560px; margin:3px 0 0; font-size:11px; line-height:1.5; color:var(--muted-foreground); word-break:keep-all; }
+.connection-form .engine-options { display:flex; flex-wrap:wrap; gap:6px; margin:0; }
+.connection-form .engine-options button { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid var(--line); border-radius:6px; font-size:12px; }
+.connection-warning { color:var(--destructive); }
+.connection-banner { flex-shrink:0; padding:10px 14px; font-size:12px; line-height:1.6; background:var(--surface); border-bottom:1px solid var(--line); }
+.connection-banner[data-kind=success] { color:var(--primary); }
+@media(max-width:700px) {
+ .connection-table th { width:120px; }
+ .connection-value { flex-wrap:wrap; }
 }

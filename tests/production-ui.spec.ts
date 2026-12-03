@@ -7,8 +7,8 @@ test('startup contains only real profiles and no sample workspace', async ({ pag
   await expect(page.locator('.data-grid')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/playground|Demo|데모|Alex Morgan/);
   await page.getByRole('button', { name: '새 연결', exact: true }).last().click();
-  await expect(page.locator('.connection-modal')).toBeVisible();
-  await expect(page.locator('.connection-modal')).not.toContainText(/데모|npm run/);
+  await expect(page.locator('.connection-editor')).toBeVisible();
+  await expect(page.locator('.connection-editor')).not.toContainText(/데모|npm run/);
   // Only the new-connection tab shows; the hidden demo workspace stays out of the tab strip.
   await expect(page.getByRole('tab')).toHaveCount(1);
 });

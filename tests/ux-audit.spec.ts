@@ -48,7 +48,7 @@ test('connection actions remain visible at the minimum window size',async({page}
  await page.setViewportSize({width:960,height:640});
  await page.goto('/');
  await page.getByLabel('새 연결',{exact:true}).click();
- const dialog=page.getByRole('form',{name:'새 연결'});
+ const dialog=page.locator('.connection-editor');
  const connect=dialog.getByRole('button',{name:'연결하기',exact:true});
  await expect(connect).toBeDisabled();
  await expect(dialog.getByRole('button',{name:'연결 테스트',exact:true})).toBeDisabled();
