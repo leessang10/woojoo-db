@@ -1,1 +1,1 @@
-786af50fdc1dbda47a05dfbc52b9cad8061ab28f9e9e79a00c93edf0437a73fa  Woojoo-0.1.10-windows-x64.exe
+21734d55eefa300102b8f06d0c7cb00c007f1a8e15053a6d06687c6da7a80482  Woojoo-0.1.11-windows-x64.exe
