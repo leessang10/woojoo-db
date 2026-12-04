@@ -728,10 +728,32 @@ pub(crate) fn pg_value(r: &PgRow, i: usize) -> DbResult<Value> {
             bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
         )));
     }
+    // Enum labels travel as UTF-8 text in both wire formats; text-format values are text too.
+    let raw = r.try_get_raw(i).map_err(error)?;
+    if pg_is_text(&raw) {
+        if let Ok(s) = raw.as_str() {
+            return Ok(Value::String(s.to_string()));
+        }
+    }
     Ok(Value::String(format!(
         "[{} · 테이블 보기에서 확인]",
         r.columns()[i].type_info().name()
     )))
+}
+fn pg_is_text(raw: &sqlx::postgres::PgValueRef<'_>) -> bool {
+    use sqlx::postgres::{PgTypeKind, PgValueFormat};
+    use sqlx::ValueRef;
+    if raw.format() == PgValueFormat::Text {
+        return true;
+    }
+    let mut ty = raw.type_info().into_owned();
+    loop {
+        match ty.kind() {
+            PgTypeKind::Enum(_) => return true,
+            PgTypeKind::Domain(base) => ty = base.clone(),
+            _ => return false,
+        }
+    }
 }
 pub(crate) fn my_value(r: &MySqlRow, i: usize) -> DbResult<Value> {
     if r.try_get_raw(i).map_err(error)?.is_null() {
@@ -971,6 +993,36 @@ async fn apply(state: &State, id: String, table: Table, edits: Vec<Edit>) -> DbR
 mod integration_tests {
     use super::*;
     use serde_json::json;
+
+    #[tokio::test]
+    #[ignore = "requires the documented disposable Postgres container"]
+    async fn postgres_query_results_show_enum_labels() {
+        let p = Pool::Pg(
+            PgPoolOptions::new()
+                .max_connections(1)
+                .connect("postgres://postgres:woojoo-local-test@127.0.0.1:55439/woojoo_test")
+                .await
+                .unwrap(),
+        );
+        for sql in [
+            "DROP TABLE IF EXISTS woojoo_enum",
+            "DROP DOMAIN IF EXISTS woojoo_grade_domain",
+            "DROP TYPE IF EXISTS woojoo_status",
+            "CREATE TYPE woojoo_status AS ENUM ('PUBLISHED','RETIRED')",
+            "CREATE DOMAIN woojoo_grade_domain AS woojoo_status",
+            "CREATE TABLE woojoo_enum (id INT PRIMARY KEY, status woojoo_status, grade woojoo_grade_domain, tags woojoo_status[])",
+            "INSERT INTO woojoo_enum VALUES (1,'PUBLISHED','RETIRED',NULL),(2,NULL,NULL,NULL)",
+        ] {
+            execute_query(p.clone(), sql.into()).await.unwrap();
+        }
+        let result = execute_query(p.clone(), "SELECT * FROM woojoo_enum ORDER BY id".into())
+            .await
+            .unwrap();
+        assert_eq!(result.rows[0]["status"], "PUBLISHED");
+        assert_eq!(result.rows[0]["grade"], "RETIRED");
+        assert_eq!(result.rows[1]["status"], Value::Null);
+        execute_query(p.clone(), "DROP TABLE woojoo_enum".into()).await.unwrap();
+    }
 
     // Only explicitly requested, disposable local DBs are used. Never reads user profiles.
     #[tokio::test]
